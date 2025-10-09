@@ -1,0 +1,333 @@
+import { useState, useEffect } from 'react';
+import { supabase } from '@/lib/supabase';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { useToast } from '@/hooks/use-toast';
+import { Coffee, ShoppingCart, Trash2, Plus, Minus } from 'lucide-react';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+
+interface MenuItem {
+  id: number;
+  name: string;
+  description: string | null;
+  category: string | null;
+  price: number;
+  is_active: boolean;
+}
+
+interface CartItem extends MenuItem {
+  quantity: number;
+}
+
+export default function ViewerDashboard() {
+  const { toast } = useToast();
+  const [menuItems, setMenuItems] = useState<MenuItem[]>([]);
+  const [cart, setCart] = useState<CartItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [processingPayment, setProcessingPayment] = useState(false);
+  const [paymentMethod, setPaymentMethod] = useState('cash');
+  const [discount, setDiscount] = useState('0');
+
+  useEffect(() => {
+    fetchMenuItems();
+  }, []);
+
+  const fetchMenuItems = async () => {
+    try {
+      const { data, error } = await supabase
+        .from('menu_items')
+        .select('*')
+        .eq('is_active', true)
+        .order('category', { ascending: true });
+
+      if (error) throw error;
+      setMenuItems(data || []);
+    } catch (error: any) {
+      toast({
+        variant: 'destructive',
+        title: 'Error',
+        description: 'Failed to load menu items',
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const addToCart = (item: MenuItem) => {
+    const existingItem = cart.find(cartItem => cartItem.id === item.id);
+    if (existingItem) {
+      setCart(cart.map(cartItem =>
+        cartItem.id === item.id
+          ? { ...cartItem, quantity: cartItem.quantity + 1 }
+          : cartItem
+      ));
+    } else {
+      setCart([...cart, { ...item, quantity: 1 }]);
+    }
+  };
+
+  const updateQuantity = (itemId: number, change: number) => {
+    setCart(cart.map(item => {
+      if (item.id === itemId) {
+        const newQuantity = item.quantity + change;
+        return newQuantity > 0 ? { ...item, quantity: newQuantity } : item;
+      }
+      return item;
+    }).filter(item => item.quantity > 0));
+  };
+
+  const removeFromCart = (itemId: number) => {
+    setCart(cart.filter(item => item.id !== itemId));
+  };
+
+  const calculateSubtotal = () => {
+    return cart.reduce((sum, item) => sum + (item.price * item.quantity), 0);
+  };
+
+  const calculateTotal = () => {
+    const subtotal = calculateSubtotal();
+    const discountAmount = parseFloat(discount) || 0;
+    return Math.max(0, subtotal - discountAmount);
+  };
+
+  const processSale = async () => {
+    if (cart.length === 0) {
+      toast({
+        variant: 'destructive',
+        title: 'Error',
+        description: 'Cart is empty',
+      });
+      return;
+    }
+
+    setProcessingPayment(true);
+    try {
+      const subtotal = calculateSubtotal();
+      const discountAmount = parseFloat(discount) || 0;
+      const total = calculateTotal();
+
+      // Insert sale
+      const { data: saleData, error: saleError } = await supabase
+        .from('sales')
+        .insert({
+          user_id: null, // viewer doesn't have account
+          total: subtotal,
+          discount: discountAmount,
+          tax: 0,
+          payment_method: paymentMethod,
+          status: 'completed',
+        })
+        .select()
+        .single();
+
+      if (saleError) throw saleError;
+
+      // Insert sale items
+      const saleItems = cart.map(item => ({
+        sale_id: saleData.id,
+        menu_item_id: item.id,
+        quantity: item.quantity,
+        price: item.price,
+      }));
+
+      const { error: itemsError } = await supabase
+        .from('sale_items')
+        .insert(saleItems);
+
+      if (itemsError) throw itemsError;
+
+      toast({
+        title: 'Success!',
+        description: `Sale completed. Total: $${total.toFixed(2)}`,
+      });
+
+      // Reset cart
+      setCart([]);
+      setDiscount('0');
+    } catch (error: any) {
+      toast({
+        variant: 'destructive',
+        title: 'Error',
+        description: 'Failed to process sale',
+      });
+    } finally {
+      setProcessingPayment(false);
+    }
+  };
+
+  const groupedMenuItems = menuItems.reduce((acc, item) => {
+    const category = item.category || 'Other';
+    if (!acc[category]) acc[category] = [];
+    acc[category].push(item);
+    return acc;
+  }, {} as Record<string, MenuItem[]>);
+
+  return (
+    <div className="min-h-screen bg-background">
+      <header className="border-b bg-card">
+        <div className="container mx-auto px-4 py-4">
+          <div className="flex items-center gap-3">
+            <Coffee className="h-8 w-8 text-primary" />
+            <div>
+              <h1 className="text-2xl font-bold">Point of Sale</h1>
+              <p className="text-sm text-muted-foreground">Process customer orders</p>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <main className="container mx-auto px-4 py-8">
+        <div className="grid lg:grid-cols-3 gap-6">
+          {/* Menu Items */}
+          <div className="lg:col-span-2 space-y-6">
+            {loading ? (
+              <Card>
+                <CardContent className="py-8 text-center">Loading menu...</CardContent>
+              </Card>
+            ) : (
+              Object.entries(groupedMenuItems).map(([category, items]) => (
+                <Card key={category}>
+                  <CardHeader>
+                    <CardTitle>{category}</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="grid sm:grid-cols-2 gap-4">
+                      {items.map(item => (
+                        <div
+                          key={item.id}
+                          className="p-4 rounded-lg border bg-card hover:bg-accent/10 transition-colors cursor-pointer"
+                          onClick={() => addToCart(item)}
+                        >
+                          <div className="flex justify-between items-start mb-2">
+                            <h3 className="font-semibold">{item.name}</h3>
+                            <span className="text-lg font-bold text-accent">${item.price.toFixed(2)}</span>
+                          </div>
+                          {item.description && (
+                            <p className="text-sm text-muted-foreground">{item.description}</p>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </CardContent>
+                </Card>
+              ))
+            )}
+          </div>
+
+          {/* Cart */}
+          <div className="lg:col-span-1">
+            <Card className="sticky top-4">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <ShoppingCart className="h-5 w-5" />
+                  Current Order
+                </CardTitle>
+                <CardDescription>{cart.length} items</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                {cart.length === 0 ? (
+                  <p className="text-center py-8 text-muted-foreground">Cart is empty</p>
+                ) : (
+                  <>
+                    <div className="space-y-3 max-h-[300px] overflow-y-auto">
+                      {cart.map(item => (
+                        <div key={item.id} className="flex justify-between items-center p-3 rounded-lg bg-muted">
+                          <div className="flex-1">
+                            <p className="font-medium">{item.name}</p>
+                            <p className="text-sm text-muted-foreground">${item.price.toFixed(2)} each</p>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <Button
+                              variant="outline"
+                              size="icon"
+                              className="h-8 w-8"
+                              onClick={() => updateQuantity(item.id, -1)}
+                            >
+                              <Minus className="h-3 w-3" />
+                            </Button>
+                            <span className="w-8 text-center font-medium">{item.quantity}</span>
+                            <Button
+                              variant="outline"
+                              size="icon"
+                              className="h-8 w-8"
+                              onClick={() => updateQuantity(item.id, 1)}
+                            >
+                              <Plus className="h-3 w-3" />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-8 w-8"
+                              onClick={() => removeFromCart(item.id)}
+                            >
+                              <Trash2 className="h-4 w-4 text-destructive" />
+                            </Button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+
+                    <div className="space-y-3 pt-4 border-t">
+                      <div className="space-y-2">
+                        <Label htmlFor="discount">Discount ($)</Label>
+                        <Input
+                          id="discount"
+                          type="number"
+                          step="0.01"
+                          value={discount}
+                          onChange={(e) => setDiscount(e.target.value)}
+                        />
+                      </div>
+
+                      <div className="space-y-2">
+                        <Label htmlFor="payment">Payment Method</Label>
+                        <Select value={paymentMethod} onValueChange={setPaymentMethod}>
+                          <SelectTrigger>
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="cash">Cash</SelectItem>
+                            <SelectItem value="card">Card</SelectItem>
+                            <SelectItem value="mobile">Mobile</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+
+                      <div className="space-y-1 pt-2">
+                        <div className="flex justify-between text-sm">
+                          <span>Subtotal:</span>
+                          <span>${calculateSubtotal().toFixed(2)}</span>
+                        </div>
+                        {parseFloat(discount) > 0 && (
+                          <div className="flex justify-between text-sm text-accent">
+                            <span>Discount:</span>
+                            <span>-${parseFloat(discount).toFixed(2)}</span>
+                          </div>
+                        )}
+                        <div className="flex justify-between text-lg font-bold pt-2 border-t">
+                          <span>Total:</span>
+                          <span>${calculateTotal().toFixed(2)}</span>
+                        </div>
+                      </div>
+
+                      <Button
+                        className="w-full"
+                        size="lg"
+                        onClick={processSale}
+                        disabled={processingPayment || cart.length === 0}
+                      >
+                        {processingPayment ? 'Processing...' : 'Complete Sale'}
+                      </Button>
+                    </div>
+                  </>
+                )}
+              </CardContent>
+            </Card>
+          </div>
+        </div>
+      </main>
+    </div>
+  );
+}
