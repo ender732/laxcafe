@@ -70,6 +70,23 @@ export default function AdminDashboard() {
 
   useEffect(() => {
     fetchInventory();
+    // Polling
+    const interval = setInterval(() => {
+      fetchInventory();
+    }, 1000); // Poll every 1 second
+
+    // Supabase realtime subscription
+    const subscription = supabase
+      .channel('inventory_changes')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'inventory' }, () => {
+        fetchInventory();
+      })
+      .subscribe();
+
+    return () => {
+      clearInterval(interval);
+      supabase.removeChannel(subscription);
+    };
   }, [fetchInventory]);
 
   if (!profile) {

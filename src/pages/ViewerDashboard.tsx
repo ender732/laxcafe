@@ -138,6 +138,31 @@ export default function ViewerDashboard() {
 
       if (itemsError) throw itemsError;
 
+      // Update inventory quantities
+      for (const item of cart) {
+        // Find inventory_id for this menu_item
+        const { data: menuItemData, error: menuItemError } = await supabase
+          .from('menu_items')
+          .select('inventory_id')
+          .eq('id', item.id)
+          .single();
+        if (menuItemError || !menuItemData?.inventory_id) continue;
+
+        // Get current quantity
+        const { data: inventoryData, error: inventoryError } = await supabase
+          .from('inventory')
+          .select('quantity')
+          .eq('id', menuItemData.inventory_id)
+          .single();
+        if (inventoryError || typeof inventoryData?.quantity !== 'number') continue;
+
+        const newQuantity = inventoryData.quantity - item.quantity;
+        await supabase
+          .from('inventory')
+          .update({ quantity: newQuantity })
+          .eq('id', menuItemData.inventory_id);
+      }
+
       toast({
         title: 'Success!',
         description: `Sale completed. Total: $${total.toFixed(2)}`,
@@ -146,7 +171,7 @@ export default function ViewerDashboard() {
       // Reset cart
       setCart([]);
       setDiscount('0');
-    } catch (error: any) {
+  } catch (error: unknown) {
       toast({
         variant: 'destructive',
         title: 'Error',
