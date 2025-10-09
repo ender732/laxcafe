@@ -29,10 +29,33 @@ export default function ViewerDashboard() {
   const [processingPayment, setProcessingPayment] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState('cash');
   const [discount, setDiscount] = useState('0');
+  const [discountCode, setDiscountCode] = useState('');
+  const [discountCodeValid, setDiscountCodeValid] = useState(false);
+  const [discountCodeError, setDiscountCodeError] = useState('');
 
   useEffect(() => {
+    const fetchMenuItems = async () => {
+      try {
+        const { data, error } = await supabase
+          .from('menu_items')
+          .select('*')
+          .eq('is_active', true)
+          .order('category', { ascending: true });
+
+        if (error) throw error;
+        setMenuItems(data || []);
+      } catch (error: unknown) {
+        toast({
+          variant: 'destructive',
+          title: 'Error',
+          description: 'Failed to load menu items',
+        });
+      } finally {
+        setLoading(false);
+      }
+    };
     fetchMenuItems();
-  }, []);
+  }, [toast]);
 
   const fetchMenuItems = async () => {
     try {
@@ -44,7 +67,7 @@ export default function ViewerDashboard() {
 
       if (error) throw error;
       setMenuItems(data || []);
-    } catch (error: any) {
+    } catch (error: unknown) {
       toast({
         variant: 'destructive',
         title: 'Error',
@@ -88,7 +111,7 @@ export default function ViewerDashboard() {
 
   const calculateTotal = () => {
     const subtotal = calculateSubtotal();
-    const discountAmount = parseFloat(discount) || 0;
+    const discountAmount = discountCodeValid ? parseFloat(discount) || 0 : 0;
     return Math.max(0, subtotal - discountAmount);
   };
 
@@ -105,7 +128,7 @@ export default function ViewerDashboard() {
     setProcessingPayment(true);
     try {
       const subtotal = calculateSubtotal();
-      const discountAmount = parseFloat(discount) || 0;
+      const discountAmount = discountCodeValid ? parseFloat(discount) || 0 : 0;
       const total = calculateTotal();
 
       // Insert sale
@@ -118,11 +141,20 @@ export default function ViewerDashboard() {
           tax: 0,
           payment_method: paymentMethod,
           status: 'completed',
+          discount_code: discountCodeValid ? discountCode : null,
         })
         .select()
         .single();
 
       if (saleError) throw saleError;
+
+      // Mark discount code as used
+      if (discountCodeValid && discountCode) {
+        await supabase
+          .from('discount_codes')
+          .update({ used: true })
+          .eq('code', discountCode);
+      }
 
       // Insert sale items
       const saleItems = cart.map(item => ({
@@ -167,11 +199,12 @@ export default function ViewerDashboard() {
         title: 'Success!',
         description: `Sale completed. Total: $${total.toFixed(2)}`,
       });
-
-      // Reset cart
       setCart([]);
       setDiscount('0');
-  } catch (error: unknown) {
+      setDiscountCode('');
+      setDiscountCodeValid(false);
+      setDiscountCodeError('');
+    } catch (error: unknown) {
       toast({
         variant: 'destructive',
         title: 'Error',
@@ -296,14 +329,42 @@ export default function ViewerDashboard() {
 
                     <div className="space-y-3 pt-4 border-t">
                       <div className="space-y-2">
-                        <Label htmlFor="discount">Discount ($)</Label>
+                        <Label htmlFor="discountCode">Discount Code</Label>
                         <Input
-                          id="discount"
-                          type="number"
-                          step="0.01"
-                          value={discount}
-                          onChange={(e) => setDiscount(e.target.value)}
+                          id="discountCode"
+                          type="text"
+                          value={discountCode}
+                          onChange={async (e) => {
+                            const code = e.target.value.trim().toUpperCase();
+                            setDiscountCode(code);
+                            setDiscountCodeError('');
+                            setDiscountCodeValid(false);
+                            setDiscount('0');
+                            if (code.length < 6) return;
+                            // Validate code against Supabase
+                            const { data, error } = await supabase
+                              .from('discount_codes')
+                              .select('code, value, used')
+                              .eq('code', code)
+                              .single();
+                            if (error || !data) {
+                              setDiscountCodeError('Invalid code');
+                              return;
+                            }
+                            if (data.used) {
+                              setDiscountCodeError('Code already used');
+                              return;
+                            }
+                            setDiscountCodeValid(true);
+                            setDiscount(data.value.toString());
+                          }}
                         />
+                        {discountCodeError && (
+                          <div className="text-red-600 text-sm">{discountCodeError}</div>
+                        )}
+                        {discountCodeValid && (
+                          <div className="text-green-600 text-sm">Code valid! Discount applied.</div>
+                        )}
                       </div>
 
                       <div className="space-y-2">
@@ -325,7 +386,7 @@ export default function ViewerDashboard() {
                           <span>Subtotal:</span>
                           <span>${calculateSubtotal().toFixed(2)}</span>
                         </div>
-                        {parseFloat(discount) > 0 && (
+                        {discountCodeValid && parseFloat(discount) > 0 && (
                           <div className="flex justify-between text-sm text-accent">
                             <span>Discount:</span>
                             <span>-${parseFloat(discount).toFixed(2)}</span>

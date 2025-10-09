@@ -1,4 +1,3 @@
-
 import { useState, useEffect, useCallback } from 'react';
 import { useNavigate, Navigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
@@ -26,10 +25,48 @@ interface InventoryItem {
   waste: number;
 }
 
+interface DiscountCode {
+  id: number;
+  code: string;
+  value: number;
+  used: boolean;
+  created_at: string;
+  created_by: string | null;
+  profiles?: { full_name: string }[];
+  staff_name?: string | null;
+}
+
 export default function AdminDashboard() {
   const { signOut, profile } = useAuth();
   const navigate = useNavigate();
   const { toast } = useToast();
+
+  // Discount code log state
+  const [discountCodes, setDiscountCodes] = useState<DiscountCode[]>([]);
+  const [codesLoading, setCodesLoading] = useState(true);
+
+  const fetchDiscountCodes = useCallback(async () => {
+    setCodesLoading(true);
+    const { data, error } = await supabase
+      .from('discount_codes')
+      .select('id, code, value, used, created_at, created_by, profiles(full_name)')
+      .order('created_at', { ascending: false });
+    // Map staff name from profiles (handle array)
+    const codesWithStaff = (data || []).map((code: DiscountCode) => ({
+      ...code,
+      staff_name: Array.isArray(code.profiles) && code.profiles.length > 0 ? code.profiles[0].full_name : null,
+    }));
+    setDiscountCodes(codesWithStaff);
+    setCodesLoading(false);
+  }, []);
+
+  useEffect(() => {
+    fetchDiscountCodes();
+    const interval = setInterval(fetchDiscountCodes, 10000);
+    return () => clearInterval(interval);
+  }, [fetchDiscountCodes]);
+
+  // Inventory state
   const [inventory, setInventory] = useState<InventoryItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
@@ -47,8 +84,6 @@ export default function AdminDashboard() {
     addToMenu: false,
   });
 
-  // --- 1. ENFORCE ADMIN ROLE IN UI ---
-  // All hooks/state above
   const fetchInventory = useCallback(async () => {
     try {
       const { data, error } = await supabase
@@ -70,19 +105,15 @@ export default function AdminDashboard() {
 
   useEffect(() => {
     fetchInventory();
-    // Polling
     const interval = setInterval(() => {
       fetchInventory();
-    }, 1000); // Poll every 1 second
-
-    // Supabase realtime subscription
+    }, 1000);
     const subscription = supabase
       .channel('inventory_changes')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'inventory' }, () => {
         fetchInventory();
       })
       .subscribe();
-
     return () => {
       clearInterval(interval);
       supabase.removeChannel(subscription);
@@ -126,7 +157,6 @@ export default function AdminDashboard() {
           .eq('id', editingItem.id);
         if (error) throw error;
         newItemId = editingItem.id;
-        // Update menu_items if checked
         if (formData.addToMenu) {
           const menuItemData = {
             name: formData.name,
@@ -149,7 +179,6 @@ export default function AdminDashboard() {
           .single();
         if (error) throw error;
         newItemId = data.id;
-        // Add to menu_items if checked
         if (formData.addToMenu) {
           const menuItemData = {
             name: formData.name,
@@ -168,7 +197,7 @@ export default function AdminDashboard() {
       setIsDialogOpen(false);
       resetForm();
       fetchInventory();
-  } catch (error: unknown) {
+    } catch (error: unknown) {
       toast({
         variant: 'destructive',
         title: 'Error',
@@ -187,7 +216,7 @@ export default function AdminDashboard() {
       if (error) throw error;
       toast({ title: 'Success', description: 'Item deleted successfully' });
       fetchInventory();
-  } catch (error: unknown) {
+    } catch (error: unknown) {
       toast({
         variant: 'destructive',
         title: 'Error',
@@ -255,6 +284,7 @@ export default function AdminDashboard() {
       </header>
 
       <main className="container mx-auto px-4 py-8">
+        {/* Dashboard Cards */}
         <div className="grid gap-6 mb-8 md:grid-cols-3">
           <Card>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
@@ -287,6 +317,52 @@ export default function AdminDashboard() {
           </Card>
         </div>
 
+        {/* Discount Code Log Card */}
+        <Card className="mb-8">
+          <CardHeader>
+            <CardTitle>Discount Code Log</CardTitle>
+            <CardDescription>Review all generated discount codes, staff, and amounts</CardDescription>
+          </CardHeader>
+          <CardContent>
+            {codesLoading ? (
+              <div className="py-8 text-center">Loading codes...</div>
+            ) : (
+              <div className="overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Code</TableHead>
+                      <TableHead>Amount</TableHead>
+                      <TableHead>Used</TableHead>
+                      <TableHead>Created By</TableHead>
+                      <TableHead>Created At</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {discountCodes.map(code => (
+                      <TableRow key={code.id}>
+                        <TableCell className="font-bold">{code.code}</TableCell>
+                        <TableCell>${code.value.toFixed(2)}</TableCell>
+                        <TableCell>{code.used ? 'Yes' : 'No'}</TableCell>
+                        <TableCell>{code.staff_name || code.created_by || '-'}</TableCell>
+                        <TableCell>{new Date(code.created_at).toLocaleString()}</TableCell>
+                      </TableRow>
+                    ))}
+                    {discountCodes.length === 0 && (
+                      <TableRow>
+                        <TableCell colSpan={5} className="text-center py-8 text-muted-foreground">
+                          No codes found
+                        </TableCell>
+                      </TableRow>
+                    )}
+                  </TableBody>
+                </Table>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Inventory Management Card */}
         <Card>
           <CardHeader>
             <div className="flex items-center justify-between">
@@ -319,15 +395,15 @@ export default function AdminDashboard() {
                           required
                         />
                       </div>
-                        <div className="space-y-2 flex items-center gap-2">
-                          <input
-                            type="checkbox"
-                            id="addToMenu"
-                            checked={formData.addToMenu}
-                            onChange={e => setFormData({ ...formData, addToMenu: e.target.checked })}
-                          />
-                          <Label htmlFor="addToMenu">Add to Menu</Label>
-                        </div>
+                      <div className="space-y-2 flex items-center gap-2">
+                        <input
+                          type="checkbox"
+                          id="addToMenu"
+                          checked={formData.addToMenu}
+                          onChange={e => setFormData({ ...formData, addToMenu: e.target.checked })}
+                        />
+                        <Label htmlFor="addToMenu">Add to Menu</Label>
+                      </div>
                       <div className="space-y-2">
                         <Label htmlFor="sku">SKU</Label>
                         <Input
@@ -473,6 +549,13 @@ export default function AdminDashboard() {
                         </TableCell>
                       </TableRow>
                     ))}
+                    {inventory.length === 0 && (
+                      <TableRow>
+                        <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
+                          No inventory items found
+                        </TableCell>
+                      </TableRow>
+                    )}
                   </TableBody>
                 </Table>
               </div>

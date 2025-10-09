@@ -37,6 +37,7 @@ alter table public.menu_items enable row level security;
 alter table public.menu_item_ingredients enable row level security;
 alter table public.sales enable row level security;
 alter table public.sale_items enable row level security;
+alter table public.discount_codes enable row level security;
 
 -- ============================================
 -- 3. RLS Policies for profiles table
@@ -146,7 +147,21 @@ create policy "Admins and staff can view sale items"
   );
 
 -- ============================================
--- 10. Enable Realtime (optional, for live updates)
+-- 10. RLS Policies for discount_codes table
+-- ============================================
+
+-- Admins can manage discount codes
+create policy "Admins can manage discount codes"
+  on discount_codes for all
+  using (public.get_user_role(auth.uid()) = 'admin');
+
+-- Staff can view discount codes
+create policy "Staff can view discount codes"
+  on discount_codes for select
+  using (public.get_user_role(auth.uid()) = 'staff');
+
+-- ============================================
+-- 11. Enable Realtime (optional, for live updates)
 -- ============================================
 
 alter table inventory replica identity full;
@@ -156,7 +171,7 @@ alter table sales replica identity full;
 alter publication supabase_realtime add table sales;
 
 -- ============================================
--- 11. Insert sample data (optional)
+-- 12. Insert sample data (optional)
 -- ============================================
 
 -- Sample inventory items
@@ -173,6 +188,12 @@ insert into public.menu_items (name, description, category, price, is_active) va
   ('Latte', 'Smooth espresso with milk', 'coffee', 4.75, true),
   ('Americano', 'Espresso with hot water', 'coffee', 3.75, true),
   ('Croissant', 'Buttery French pastry', 'food', 3.25, true);
+
+-- Sample discount codes
+insert into public.discount_codes (code, value, expires_at, used, created_at, created_by) values
+  ('SPRINGSALE', 10.00, '2023-06-01 00:00:00', false, now(), 1),
+  ('SUMMERDEAL', 15.00, '2023-09-01 00:00:00', false, now(), 1),
+  ('FALLFEST', 20.00, '2023-12-01 00:00:00', false, now(), 1);
 
 -- ============================================
 -- SETUP COMPLETE

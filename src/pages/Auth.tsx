@@ -58,11 +58,11 @@ export default function Auth() {
   useEffect(() => {
     if (justLoggedIn && profile) {
       if (profile.role === 'admin') {
-        navigate('/admin');
+        navigate('/admin-dashboard');
       } else if (profile.role === 'staff') {
-        navigate('/staff');
+        navigate('/staff-dashboard');
       } else {
-        navigate('/viewer');
+        navigate('/viewer-dashboard');
       }
       setJustLoggedIn(false);
     }

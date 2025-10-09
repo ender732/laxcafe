@@ -1,4 +1,5 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
+import { nanoid } from 'nanoid';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/lib/supabase';
@@ -22,6 +23,34 @@ interface InventoryItem {
 }
 
 export default function StaffDashboard() {
+  // Discount code generation state
+  const [discountValue, setDiscountValue] = useState('');
+  const [generatedCode, setGeneratedCode] = useState('');
+  const [codeLoading, setCodeLoading] = useState(false);
+  const [codeError, setCodeError] = useState('');
+
+  const handleGenerateCode = async () => {
+    setCodeLoading(true);
+    setCodeError('');
+    const code = nanoid(8).toUpperCase();
+    const value = parseFloat(discountValue);
+    if (!value || value <= 0) {
+      setCodeError('Enter a valid discount value.');
+      setCodeLoading(false);
+      return;
+    }
+    // Save code to Supabase
+    const { error } = await supabase
+      .from('discount_codes')
+      .insert({ code, value, used: false });
+    if (error) {
+      setCodeError('Failed to save code.');
+      setCodeLoading(false);
+      return;
+    }
+    setGeneratedCode(code);
+    setCodeLoading(false);
+  };
   const { signOut, profile } = useAuth();
   const navigate = useNavigate();
   const { toast } = useToast();
@@ -30,9 +59,30 @@ export default function StaffDashboard() {
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
 
+  const fetchInventory = useCallback(async () => {
+    try {
+      const { data, error } = await supabase
+        .from('inventory')
+        .select('*')
+        .order('name');
+
+      if (error) throw error;
+      setInventory(data || []);
+      setFilteredInventory(data || []);
+    } catch (error: unknown) {
+      toast({
+        variant: 'destructive',
+        title: 'Error',
+        description: 'Failed to load inventory',
+      });
+    } finally {
+      setLoading(false);
+    }
+  }, [toast]);
+
   useEffect(() => {
     fetchInventory();
-  }, []);
+  }, [fetchInventory]);
 
   useEffect(() => {
     if (searchTerm) {
@@ -45,27 +95,6 @@ export default function StaffDashboard() {
       setFilteredInventory(inventory);
     }
   }, [searchTerm, inventory]);
-
-  const fetchInventory = async () => {
-    try {
-      const { data, error } = await supabase
-        .from('inventory')
-        .select('*')
-        .order('name');
-
-      if (error) throw error;
-      setInventory(data || []);
-      setFilteredInventory(data || []);
-    } catch (error: any) {
-      toast({
-        variant: 'destructive',
-        title: 'Error',
-        description: 'Failed to load inventory',
-      });
-    } finally {
-      setLoading(false);
-    }
-  };
 
   const handleLogout = async () => {
     await signOut();
@@ -105,6 +134,35 @@ export default function StaffDashboard() {
       </header>
 
       <main className="container mx-auto px-4 py-8">
+        {/* Discount Code Generation Card */}
+        <Card className="mb-8">
+          <CardHeader>
+            <CardTitle>Generate Discount Code</CardTitle>
+            <CardDescription>Generate a one-time code for viewers to use at POS</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="flex flex-col gap-4 max-w-sm">
+              <Input
+                type="number"
+                placeholder="Discount value ($)"
+                value={discountValue}
+                onChange={e => setDiscountValue(e.target.value)}
+                min={0.01}
+                step={0.01}
+              />
+              <Button onClick={handleGenerateCode} disabled={codeLoading || !discountValue}>
+                {codeLoading ? 'Generating...' : 'Generate Code'}
+              </Button>
+              {generatedCode && (
+                <div className="text-green-600 font-bold">Code: {generatedCode}</div>
+              )}
+              {codeError && (
+                <div className="text-red-600">{codeError}</div>
+              )}
+            </div>
+          </CardContent>
+        </Card>
+
         <div className="grid gap-6 mb-8 md:grid-cols-3">
           <Card>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
