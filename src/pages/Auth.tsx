@@ -110,20 +110,6 @@ export default function Auth() {
     }
   };
 
-  // Dashboard navigation logic
-  const dashboards = [
-    { label: 'Admin Dashboard', path: '/admin', role: 'admin' },
-    { label: 'Staff Dashboard', path: '/staff', role: 'staff' },
-    { label: 'Viewer Dashboard', path: '/viewer', role: 'viewer' },
-  ];
-
-  const handleDashboardClick = (path: string) => {
-    if (!profile) {
-      setActiveTab('login');
-    } else {
-      navigate(path);
-    }
-  };
 
   // Show loading spinner/message if just logged in and profile is not yet loaded
   if (justLoggedIn && !profile) {
@@ -153,14 +139,6 @@ export default function Auth() {
           <CardDescription>Sign in to manage your coffee shop</CardDescription>
         </CardHeader>
         <CardContent>
-          {/* Dashboard Buttons */}
-          <div className="mb-6 flex flex-col gap-2">
-            {dashboards.map(d => (
-              <Button key={d.path} className="w-full" variant="outline" onClick={() => handleDashboardClick(d.path)}>
-                {d.label}
-              </Button>
-            ))}
-          </div>
           <Tabs value={activeTab} onValueChange={v => setActiveTab(v as 'login' | 'signup')}>
             <TabsList className="grid w-full grid-cols-2">
               <TabsTrigger value="login">Login</TabsTrigger>
