@@ -98,20 +98,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const signUp = async (email: string, password: string, fullName: string) => {
     try {
       const redirectUrl = `${window.location.origin}/email-confirmation`;
-      
-      const { error } = await supabase.auth.signUp({
+      // Only send email and password to Supabase Auth
+      const { data, error } = await supabase.auth.signUp({
         email,
         password,
         options: {
           emailRedirectTo: redirectUrl,
-          data: {
-            full_name: fullName,
-          },
         },
       });
-      
       if (error) throw error;
-      
+      // Insert profile row after successful signup
+      if (data?.user) {
+        const { error: profileError } = await supabase.from('profiles').insert({
+          id: data.user.id,
+          full_name: fullName,
+          email: email,
+        });
+        if (profileError) throw profileError;
+      }
       return { error: null };
     } catch (error: any) {
       return { error };

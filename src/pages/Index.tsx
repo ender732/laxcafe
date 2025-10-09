@@ -70,19 +70,64 @@ export default function Index() {
           </div>
 
           <div className="grid md:grid-cols-3 gap-6 mt-12">
-            <div className="p-6 rounded-lg border bg-card text-card-foreground">
+            <div
+              className="p-6 rounded-lg border bg-card text-card-foreground cursor-pointer hover:shadow-lg transition"
+              onClick={() => {
+                if (user && userRole === 'admin') {
+                  navigate('/admin-dashboard');
+                } else {
+                  navigate('/auth');
+                }
+              }}
+              onKeyDown={e => {
+                if ((e.key === 'Enter' || e.key === ' ') && user && userRole === 'admin') {
+                  navigate('/admin-dashboard');
+                } else if (e.key === 'Enter' || e.key === ' ') {
+                  navigate('/auth');
+                }
+              }}
+              role="button"
+              tabIndex={0}
+              aria-label="Go to Admin Dashboard or Auth"
+            >
               <h3 className="text-lg font-semibold mb-2">Admin Dashboard</h3>
               <p className="text-sm text-muted-foreground">
                 Full control over inventory, menu items, and system settings
               </p>
             </div>
-            <div className="p-6 rounded-lg border bg-card text-card-foreground">
+            <div
+              className="p-6 rounded-lg border bg-card text-card-foreground cursor-pointer hover:shadow-lg transition"
+              onClick={() => {
+                if (user && userRole === 'staff') {
+                  navigate('/staff-dashboard');
+                } else {
+                  navigate('/auth');
+                }
+              }}
+              onKeyDown={e => {
+                if ((e.key === 'Enter' || e.key === ' ') && user && userRole === 'staff') {
+                  navigate('/staff-dashboard');
+                } else if (e.key === 'Enter' || e.key === ' ') {
+                  navigate('/auth');
+                }
+              }}
+              role="button"
+              tabIndex={0}
+              aria-label="Go to Staff Dashboard or Auth"
+            >
               <h3 className="text-lg font-semibold mb-2">Staff Dashboard</h3>
               <p className="text-sm text-muted-foreground">
                 View inventory levels and receive low-stock alerts
               </p>
             </div>
-            <div className="p-6 rounded-lg border bg-card text-card-foreground">
+            <div
+              className="p-6 rounded-lg border bg-card text-card-foreground cursor-pointer hover:shadow-lg transition"
+              onClick={() => navigate('/viewer-dashboard')}
+              onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') navigate('/viewer-dashboard'); }}
+              role="button"
+              tabIndex={0}
+              aria-label="Go to Viewer Dashboard"
+            >
               <h3 className="text-lg font-semibold mb-2">Viewer Dashboard</h3>
               <p className="text-sm text-muted-foreground">
                 Process sales and track customer purchases

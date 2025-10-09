@@ -1,5 +1,6 @@
+
 import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Navigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/lib/supabase';
 import { Button } from '@/components/ui/button';
@@ -45,6 +46,21 @@ export default function AdminDashboard() {
     threshold: '',
   });
 
+  // --- 1. ENFORCE ADMIN ROLE IN UI ---
+  if (!profile) {
+    return (
+      <div className="flex min-h-screen items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4"></div>
+          <p className="text-muted-foreground">Loading...</p>
+        </div>
+      </div>
+    );
+  }
+  if (profile.role !== 'admin') {
+    return <Navigate to="/" replace />;
+  }
+
   useEffect(() => {
     fetchInventory();
   }, []);
@@ -55,7 +71,6 @@ export default function AdminDashboard() {
         .from('inventory')
         .select('*')
         .order('name');
-
       if (error) throw error;
       setInventory(data || []);
     } catch (error: any) {
@@ -71,7 +86,6 @@ export default function AdminDashboard() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    
     try {
       const itemData = {
         name: formData.name,
@@ -85,24 +99,20 @@ export default function AdminDashboard() {
         threshold: parseInt(formData.threshold),
         updated_at: new Date().toISOString(),
       };
-
       if (editingItem) {
         const { error } = await supabase
           .from('inventory')
           .update(itemData)
           .eq('id', editingItem.id);
-
         if (error) throw error;
         toast({ title: 'Success', description: 'Item updated successfully' });
       } else {
         const { error } = await supabase
           .from('inventory')
           .insert(itemData);
-
         if (error) throw error;
         toast({ title: 'Success', description: 'Item added successfully' });
       }
-
       setIsDialogOpen(false);
       resetForm();
       fetchInventory();
@@ -117,13 +127,11 @@ export default function AdminDashboard() {
 
   const handleDelete = async (id: number) => {
     if (!confirm('Are you sure you want to delete this item?')) return;
-
     try {
       const { error } = await supabase
         .from('inventory')
         .delete()
         .eq('id', id);
-
       if (error) throw error;
       toast({ title: 'Success', description: 'Item deleted successfully' });
       fetchInventory();
@@ -412,3 +420,4 @@ export default function AdminDashboard() {
     </div>
   );
 }
+

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { Button } from '@/components/ui/button';
@@ -23,13 +23,14 @@ export default function Auth() {
   const [isLoading, setIsLoading] = useState(false);
   const [loginForm, setLoginForm] = useState({ email: '', password: '' });
   const [signupForm, setSignupForm] = useState({ email: '', password: '', fullName: '' });
-  const { signIn, signUp } = useAuth();
+  const { signIn, signUp, profile } = useAuth();
   const { toast } = useToast();
   const navigate = useNavigate();
+  const [activeTab, setActiveTab] = useState<'login' | 'signup'>('login');
 
+  const [justLoggedIn, setJustLoggedIn] = useState(false);
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    
     try {
       loginSchema.parse(loginForm);
     } catch (error: any) {
@@ -40,11 +41,9 @@ export default function Auth() {
       });
       return;
     }
-
     setIsLoading(true);
     const { error } = await signIn(loginForm.email, loginForm.password);
     setIsLoading(false);
-
     if (error) {
       toast({
         variant: 'destructive',
@@ -52,9 +51,22 @@ export default function Auth() {
         description: error.message || 'Invalid credentials',
       });
     } else {
-      navigate('/');
+      setJustLoggedIn(true);
     }
   };
+  // Route user to dashboard as soon as profile loads after login
+  useEffect(() => {
+    if (justLoggedIn && profile) {
+      if (profile.role === 'admin') {
+        navigate('/admin');
+      } else if (profile.role === 'staff') {
+        navigate('/staff');
+      } else {
+        navigate('/viewer');
+      }
+      setJustLoggedIn(false);
+    }
+  }, [justLoggedIn, profile, navigate]);
 
   const handleSignup = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -93,8 +105,42 @@ export default function Auth() {
         title: 'Success!',
         description: 'Please check your email to confirm your account.',
       });
+      // Route to dashboard based on role (default to viewer after signup)
+      navigate('/viewer');
     }
   };
+
+  // Dashboard navigation logic
+  const dashboards = [
+    { label: 'Admin Dashboard', path: '/admin', role: 'admin' },
+    { label: 'Staff Dashboard', path: '/staff', role: 'staff' },
+    { label: 'Viewer Dashboard', path: '/viewer', role: 'viewer' },
+  ];
+
+  const handleDashboardClick = (path: string) => {
+    if (!profile) {
+      setActiveTab('login');
+    } else {
+      navigate(path);
+    }
+  };
+
+  // Show loading spinner/message if just logged in and profile is not yet loaded
+  if (justLoggedIn && !profile) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-background p-4">
+        <Card className="w-full max-w-md">
+          <CardHeader className="text-center">
+            <div className="flex justify-center mb-4">
+              <Coffee className="h-12 w-12 text-primary animate-spin" />
+            </div>
+            <CardTitle className="text-2xl">Loading your dashboard...</CardTitle>
+            <CardDescription>Please wait while we load your profile.</CardDescription>
+          </CardHeader>
+        </Card>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-background p-4">
@@ -107,12 +153,19 @@ export default function Auth() {
           <CardDescription>Sign in to manage your coffee shop</CardDescription>
         </CardHeader>
         <CardContent>
-          <Tabs defaultValue="login">
+          {/* Dashboard Buttons */}
+          <div className="mb-6 flex flex-col gap-2">
+            {dashboards.map(d => (
+              <Button key={d.path} className="w-full" variant="outline" onClick={() => handleDashboardClick(d.path)}>
+                {d.label}
+              </Button>
+            ))}
+          </div>
+          <Tabs value={activeTab} onValueChange={v => setActiveTab(v as 'login' | 'signup')}>
             <TabsList className="grid w-full grid-cols-2">
               <TabsTrigger value="login">Login</TabsTrigger>
               <TabsTrigger value="signup">Sign Up</TabsTrigger>
             </TabsList>
-            
             <TabsContent value="login">
               <form onSubmit={handleLogin} className="space-y-4">
                 <div className="space-y-2">
@@ -141,7 +194,6 @@ export default function Auth() {
                 </Button>
               </form>
             </TabsContent>
-            
             <TabsContent value="signup">
               <form onSubmit={handleSignup} className="space-y-4">
                 <div className="space-y-2">

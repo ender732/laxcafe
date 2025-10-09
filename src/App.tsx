@@ -15,6 +15,7 @@ import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
 
+
 const App = () => (
   <QueryClientProvider client={queryClient}>
     <AuthProvider>
@@ -43,6 +44,7 @@ const App = () => (
               }
             />
             <Route path="/viewer-dashboard" element={<ViewerDashboard />} />
+            <Route path="/viewer" element={<ViewerDashboard />} />
             {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
             <Route path="*" element={<NotFound />} />
           </Routes>
