@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { Button } from '@/components/ui/button';
-import { Coffee, LogOut } from 'lucide-react';
+import { Palmtree, LogOut } from 'lucide-react';
 
 export default function Index() {
   const { user, userRole, signOut, loading } = useAuth();
@@ -46,7 +46,7 @@ export default function Index() {
       <header className="border-b">
         <div className="container mx-auto px-4 py-4 flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <Coffee className="h-8 w-8 text-primary" />
+            <Palmtree className="h-8 w-8 text-primary" />
             <h1 className="text-2xl font-bold text-foreground">Café Manager</h1>
           </div>
           {user && (

@@ -7,7 +7,7 @@ import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useToast } from '@/hooks/use-toast';
-import { Coffee } from 'lucide-react';
+import { Palmtree } from 'lucide-react';
 import { z } from 'zod';
 
 const loginSchema = z.object({
@@ -118,7 +118,7 @@ export default function Auth() {
         <Card className="w-full max-w-md">
           <CardHeader className="text-center">
             <div className="flex justify-center mb-4">
-              <Coffee className="h-12 w-12 text-primary animate-spin" />
+              <Palmtree className="h-12 w-12 text-primary animate-spin" />
             </div>
             <CardTitle className="text-2xl">Loading your dashboard...</CardTitle>
             <CardDescription>Please wait while we load your profile.</CardDescription>
@@ -133,9 +133,9 @@ export default function Auth() {
       <Card className="w-full max-w-md">
         <CardHeader className="text-center">
           <div className="flex justify-center mb-4">
-            <Coffee className="h-12 w-12 text-primary" />
+            <Palmtree className="h-12 w-12 text-primary" />
           </div>
-          <CardTitle className="text-2xl">Café Management</CardTitle>
+          <CardTitle className="text-2xl">La Grande Cafeteria</CardTitle>
           <CardDescription>Sign in to manage your coffee shop</CardDescription>
         </CardHeader>
         <CardContent>

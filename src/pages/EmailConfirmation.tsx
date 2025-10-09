@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { CheckCircle2, Coffee } from 'lucide-react';
+import { CheckCircle2, Palmtree } from 'lucide-react';
 
 export default function EmailConfirmation() {
   const [countdown, setCountdown] = useState(5);
@@ -27,7 +27,7 @@ export default function EmailConfirmation() {
       <Card className="w-full max-w-md text-center">
         <CardHeader>
           <div className="flex justify-center mb-4">
-            <Coffee className="h-12 w-12 text-primary" />
+            <Palmtree className="h-12 w-12 text-primary" />
           </div>
           <CheckCircle2 className="h-16 w-16 text-accent mx-auto mb-4" />
           <CardTitle className="text-2xl">Email Confirmed!</CardTitle>

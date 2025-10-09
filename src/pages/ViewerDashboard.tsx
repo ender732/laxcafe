@@ -5,7 +5,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
-import { Coffee, ShoppingCart, Trash2, Plus, Minus } from 'lucide-react';
+import { Palmtree, ShoppingCart, Trash2, Plus, Minus } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 interface MenuItem {
@@ -22,6 +22,7 @@ interface CartItem extends MenuItem {
 }
 
 export default function ViewerDashboard() {
+  const [language, setLanguage] = useState('es-DO'); // Dominican Spanish default
   const { toast } = useToast();
   const [menuItems, setMenuItems] = useState<MenuItem[]>([]);
   const [cart, setCart] = useState<CartItem[]>([]);
@@ -225,9 +226,24 @@ export default function ViewerDashboard() {
   return (
     <div className="min-h-screen bg-background">
       <header className="border-b bg-card">
+        <div className="container mx-auto px-4 py-2 flex justify-end">
+          <select
+            value={language}
+            onChange={e => setLanguage(e.target.value)}
+            className="border rounded px-2 py-1 text-sm"
+            aria-label="Select language"
+          >
+            <option value="es-DO">Español Dominicano (default)</option>
+            <option value="en">English</option>
+            <option value="zh">Mandarin 中文</option>
+            <option value="ht">Kreyòl Ayisyen</option>
+          </select>
+        </div>
+      </header>
+      <header className="border-b bg-card">
         <div className="container mx-auto px-4 py-4">
           <div className="flex items-center gap-3">
-            <Coffee className="h-8 w-8 text-primary" />
+            <Palmtree className="h-8 w-8 text-primary" />
             <div>
               <h1 className="text-2xl font-bold">Point of Sale</h1>
               <p className="text-sm text-muted-foreground">Process customer orders</p>

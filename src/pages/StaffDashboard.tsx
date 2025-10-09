@@ -8,7 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
-import { Coffee, LogOut, Package, AlertTriangle, Search } from 'lucide-react';
+import { Palmtree, LogOut, Package, AlertTriangle, Search } from 'lucide-react';
 
 interface InventoryItem {
   id: number;
@@ -120,7 +120,7 @@ export default function StaffDashboard() {
       <header className="border-b bg-card">
         <div className="container mx-auto px-4 py-4 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <Coffee className="h-8 w-8 text-primary" />
+            <Palmtree className="h-8 w-8 text-primary" />
             <div>
               <h1 className="text-2xl font-bold">Staff Dashboard</h1>
               <p className="text-sm text-muted-foreground">Welcome, {profile?.full_name}</p>

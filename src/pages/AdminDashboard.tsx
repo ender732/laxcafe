@@ -9,7 +9,7 @@ import { Label } from '@/components/ui/label';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { useToast } from '@/hooks/use-toast';
-import { Coffee, LogOut, Plus, Pencil, Trash2, Package } from 'lucide-react';
+import { Palmtree, LogOut, Plus, Pencil, Trash2, Package } from 'lucide-react';
 
 interface InventoryItem {
   id: number;
@@ -270,7 +270,7 @@ export default function AdminDashboard() {
       <header className="border-b bg-card">
         <div className="container mx-auto px-4 py-4 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <Coffee className="h-8 w-8 text-primary" />
+            <Palmtree className="h-8 w-8 text-primary" />
             <div>
               <h1 className="text-2xl font-bold">Admin Dashboard</h1>
               <p className="text-sm text-muted-foreground">Welcome, {profile?.full_name}</p>
