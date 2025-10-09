@@ -1,5 +1,5 @@
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useNavigate, Navigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/lib/supabase';
@@ -44,9 +44,34 @@ export default function AdminDashboard() {
     quantity: '',
     unit: '',
     threshold: '',
+    addToMenu: false,
   });
 
   // --- 1. ENFORCE ADMIN ROLE IN UI ---
+  // All hooks/state above
+  const fetchInventory = useCallback(async () => {
+    try {
+      const { data, error } = await supabase
+        .from('inventory')
+        .select('*')
+        .order('name');
+      if (error) throw error;
+      setInventory(data || []);
+    } catch (error: unknown) {
+      toast({
+        variant: 'destructive',
+        title: 'Error',
+        description: error instanceof Error ? error.message : 'Failed to load inventory',
+      });
+    } finally {
+      setLoading(false);
+    }
+  }, [toast]);
+
+  useEffect(() => {
+    fetchInventory();
+  }, [fetchInventory]);
+
   if (!profile) {
     return (
       <div className="flex min-h-screen items-center justify-center">
@@ -60,29 +85,6 @@ export default function AdminDashboard() {
   if (profile.role !== 'admin') {
     return <Navigate to="/" replace />;
   }
-
-  useEffect(() => {
-    fetchInventory();
-  }, []);
-
-  const fetchInventory = async () => {
-    try {
-      const { data, error } = await supabase
-        .from('inventory')
-        .select('*')
-        .order('name');
-      if (error) throw error;
-      setInventory(data || []);
-    } catch (error: any) {
-      toast({
-        variant: 'destructive',
-        title: 'Error',
-        description: 'Failed to load inventory',
-      });
-    } finally {
-      setLoading(false);
-    }
-  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -99,28 +101,61 @@ export default function AdminDashboard() {
         threshold: parseInt(formData.threshold),
         updated_at: new Date().toISOString(),
       };
+      let newItemId;
       if (editingItem) {
         const { error } = await supabase
           .from('inventory')
           .update(itemData)
           .eq('id', editingItem.id);
         if (error) throw error;
+        newItemId = editingItem.id;
+        // Update menu_items if checked
+        if (formData.addToMenu) {
+          const menuItemData = {
+            name: formData.name,
+            description: formData.description,
+            category: formData.category,
+            price: parseFloat(formData.cost_per_unit),
+            is_active: true,
+            inventory_id: newItemId,
+          };
+          await supabase
+            .from('menu_items')
+            .upsert([menuItemData], { onConflict: 'inventory_id' });
+        }
         toast({ title: 'Success', description: 'Item updated successfully' });
       } else {
-        const { error } = await supabase
+        const { error, data } = await supabase
           .from('inventory')
-          .insert(itemData);
+          .insert(itemData)
+          .select()
+          .single();
         if (error) throw error;
+        newItemId = data.id;
+        // Add to menu_items if checked
+        if (formData.addToMenu) {
+          const menuItemData = {
+            name: formData.name,
+            description: formData.description,
+            category: formData.category,
+            price: parseFloat(formData.cost_per_unit),
+            is_active: true,
+            inventory_id: newItemId,
+          };
+          await supabase
+            .from('menu_items')
+            .insert(menuItemData);
+        }
         toast({ title: 'Success', description: 'Item added successfully' });
       }
       setIsDialogOpen(false);
       resetForm();
       fetchInventory();
-    } catch (error: any) {
+  } catch (error: unknown) {
       toast({
         variant: 'destructive',
         title: 'Error',
-        description: error.message,
+        description: error instanceof Error ? error.message : 'An error occurred',
       });
     }
   };
@@ -135,11 +170,11 @@ export default function AdminDashboard() {
       if (error) throw error;
       toast({ title: 'Success', description: 'Item deleted successfully' });
       fetchInventory();
-    } catch (error: any) {
+  } catch (error: unknown) {
       toast({
         variant: 'destructive',
         title: 'Error',
-        description: error.message,
+        description: error instanceof Error ? error.message : 'An error occurred',
       });
     }
   };
@@ -156,6 +191,7 @@ export default function AdminDashboard() {
       quantity: item.quantity.toString(),
       unit: item.unit,
       threshold: item.threshold.toString(),
+      addToMenu: false,
     });
     setIsDialogOpen(true);
   };
@@ -172,6 +208,7 @@ export default function AdminDashboard() {
       quantity: '',
       unit: '',
       threshold: '',
+      addToMenu: false,
     });
   };
 
@@ -265,6 +302,15 @@ export default function AdminDashboard() {
                           required
                         />
                       </div>
+                        <div className="space-y-2 flex items-center gap-2">
+                          <input
+                            type="checkbox"
+                            id="addToMenu"
+                            checked={formData.addToMenu}
+                            onChange={e => setFormData({ ...formData, addToMenu: e.target.checked })}
+                          />
+                          <Label htmlFor="addToMenu">Add to Menu</Label>
+                        </div>
                       <div className="space-y-2">
                         <Label htmlFor="sku">SKU</Label>
                         <Input
