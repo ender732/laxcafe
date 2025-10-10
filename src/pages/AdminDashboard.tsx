@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useNavigate, Navigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
+import { useTranslation } from 'react-i18next';
 import { supabase } from '@/lib/supabase';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -10,6 +11,9 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { useToast } from '@/hooks/use-toast';
 import { Palmtree, LogOut, Plus, Pencil, Trash2, Package } from 'lucide-react';
+import Papa from 'papaparse';
+import jsPDF from 'jspdf';
+import { saveAs } from 'file-saver';
 
 interface InventoryItem {
   id: number;
@@ -37,12 +41,41 @@ interface DiscountCode {
 }
 
 export default function AdminDashboard() {
+  const [exportType, setExportType] = useState('csv');
+  const handleExport = () => {
+    const exportData = discountCodes.map(code => ({
+      Code: code.code,
+      Amount: code.value,
+      Used: code.used ? 'Yes' : 'No',
+      CreatedBy: code.staff_name || code.created_by || '-',
+      CreatedAt: new Date(code.created_at).toLocaleString(),
+    }));
+    if (exportType === 'csv') {
+      const csv = Papa.unparse(exportData);
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      saveAs(blob, 'discount_codes.csv');
+    } else if (exportType === 'pdf') {
+      const doc = new jsPDF();
+      doc.text('Discount Code Log', 10, 10);
+      let y = 20;
+      exportData.forEach((row, i) => {
+        doc.text(Object.values(row).join(' | '), 10, y + i * 8);
+      });
+      doc.save('discount_codes.pdf');
+    }
+    // Add more formats if needed
+  };
+  const [codePage, setCodePage] = useState(1);
+  const codesPerPage = 10;
+  const { t, i18n } = useTranslation();
+  const [language, setLanguage] = useState('es-DO'); // Dominican Spanish default
   const { signOut, profile } = useAuth();
   const navigate = useNavigate();
   const { toast } = useToast();
 
   // Discount code log state
   const [discountCodes, setDiscountCodes] = useState<DiscountCode[]>([]);
+  const paginatedCodes = discountCodes.slice((codePage - 1) * codesPerPage, codePage * codesPerPage);
   const [codesLoading, setCodesLoading] = useState(true);
 
   const fetchDiscountCodes = useCallback(async () => {
@@ -268,11 +301,44 @@ export default function AdminDashboard() {
   return (
     <div className="min-h-screen bg-background">
       <header className="border-b bg-card">
+        <div className="container mx-auto px-4 py-2 flex justify-end">
+          <select
+            value={language}
+            onChange={e => {
+              setLanguage(e.target.value);
+              i18n.changeLanguage(e.target.value);
+            }}
+            className="border rounded px-2 py-1 text-sm"
+            aria-label="Select language"
+          >
+            <option value="es-DO">Español Dominicano (default)</option>
+            <option value="en">English</option>
+            <option value="zh">Mandarin 中文</option>
+            <option value="ht">Kreyòl Ayisyen</option>
+          </select>
+        </div>
+      </header>
+      <header className="border-b bg-card">
+        <div className="container mx-auto px-4 py-2 flex justify-end">
+          <select
+            value={language}
+            onChange={e => setLanguage(e.target.value)}
+            className="border rounded px-2 py-1 text-sm"
+            aria-label="Select language"
+          >
+            <option value="es-DO">Español Dominicano (default)</option>
+            <option value="en">English</option>
+            <option value="zh">Mandarin 中文</option>
+            <option value="ht">Kreyòl Ayisyen</option>
+          </select>
+        </div>
+      </header>
+      <header className="border-b bg-card">
         <div className="container mx-auto px-4 py-4 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <Palmtree className="h-8 w-8 text-primary" />
             <div>
-              <h1 className="text-2xl font-bold">Admin Dashboard</h1>
+              <h1 className="text-2xl font-bold">{t('admin_dashboard')}</h1>
               <p className="text-sm text-muted-foreground">Welcome, {profile?.full_name}</p>
             </div>
           </div>
@@ -292,6 +358,19 @@ export default function AdminDashboard() {
               <Package className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent>
+            {/* Export Dropdown and Button (moved here) */}
+            <div className="flex gap-2 mb-4 justify-end">
+              <select
+                value={exportType}
+                onChange={e => setExportType(e.target.value)}
+                className="border rounded px-2 py-1 text-sm"
+                aria-label="Export file type"
+              >
+                <option value="csv">CSV</option>
+                <option value="pdf">PDF</option>
+              </select>
+              <Button onClick={handleExport} variant="outline" size="sm">Export</Button>
+            </div>
               <div className="text-2xl font-bold">{inventory.length}</div>
             </CardContent>
           </Card>
@@ -327,37 +406,59 @@ export default function AdminDashboard() {
             {codesLoading ? (
               <div className="py-8 text-center">Loading codes...</div>
             ) : (
-              <div className="overflow-x-auto">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Code</TableHead>
-                      <TableHead>Amount</TableHead>
-                      <TableHead>Used</TableHead>
-                      <TableHead>Created By</TableHead>
-                      <TableHead>Created At</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {discountCodes.map(code => (
-                      <TableRow key={code.id}>
-                        <TableCell className="font-bold">{code.code}</TableCell>
-                        <TableCell>${code.value.toFixed(2)}</TableCell>
-                        <TableCell>{code.used ? 'Yes' : 'No'}</TableCell>
-                        <TableCell>{code.staff_name || code.created_by || '-'}</TableCell>
-                        <TableCell>{new Date(code.created_at).toLocaleString()}</TableCell>
-                      </TableRow>
-                    ))}
-                    {discountCodes.length === 0 && (
+              <>
+                <div className="overflow-x-auto">
+                  <Table>
+                    <TableHeader>
                       <TableRow>
-                        <TableCell colSpan={5} className="text-center py-8 text-muted-foreground">
-                          No codes found
-                        </TableCell>
+                        <TableHead>Code</TableHead>
+                        <TableHead>Amount</TableHead>
+                        <TableHead>Used</TableHead>
+                        <TableHead>Created By</TableHead>
+                        <TableHead>Created At</TableHead>
                       </TableRow>
-                    )}
-                  </TableBody>
-                </Table>
-              </div>
+                    </TableHeader>
+                    <TableBody>
+                      {paginatedCodes.map(code => (
+                        <TableRow key={code.id}>
+                          <TableCell className="font-bold">{code.code}</TableCell>
+                          <TableCell>${code.value.toFixed(2)}</TableCell>
+                          <TableCell>{code.used ? 'Yes' : 'No'}</TableCell>
+                          <TableCell>{code.staff_name || code.created_by || '-'}</TableCell>
+                          <TableCell>{new Date(code.created_at).toLocaleString()}</TableCell>
+                        </TableRow>
+                      ))}
+                      {discountCodes.length === 0 && (
+                        <TableRow>
+                          <TableCell colSpan={5} className="text-center py-8 text-muted-foreground">
+                            No codes found
+                          </TableCell>
+                        </TableRow>
+                      )}
+                    </TableBody>
+                  </Table>
+                </div>
+                {/* Pagination Controls */}
+                <div className="flex justify-between items-center mt-4">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={codePage === 1}
+                    onClick={() => setCodePage(codePage - 1)}
+                  >
+                    Previous
+                  </Button>
+                  <span>Page {codePage} of {Math.max(1, Math.ceil(discountCodes.length / codesPerPage))}</span>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={codePage >= Math.ceil(discountCodes.length / codesPerPage)}
+                    onClick={() => setCodePage(codePage + 1)}
+                  >
+                    Next
+                  </Button>
+                </div>
+              </>
             )}
           </CardContent>
         </Card>

@@ -1,10 +1,13 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { Button } from '@/components/ui/button';
 import { Palmtree, LogOut } from 'lucide-react';
 
 export default function Index() {
+  const { t, i18n } = useTranslation();
+  const [language, setLanguage] = useState('es-DO'); // Dominican Spanish default
   const { user, userRole, signOut, loading } = useAuth();
   const navigate = useNavigate();
 
@@ -44,6 +47,39 @@ export default function Index() {
   return (
     <div className="min-h-screen bg-background">
       <header className="border-b">
+        <div className="container mx-auto px-4 py-2 flex justify-end">
+          <select
+            value={language}
+            onChange={e => {
+              setLanguage(e.target.value);
+              i18n.changeLanguage(e.target.value);
+            }}
+            className="border rounded px-2 py-1 text-sm"
+            aria-label="Select language"
+          >
+            <option value="es-DO">Español Dominicano (default)</option>
+            <option value="en">English</option>
+            <option value="zh">Mandarin 中文</option>
+            <option value="ht">Kreyòl Ayisyen</option>
+          </select>
+        </div>
+      </header>
+      <header className="border-b">
+        <div className="container mx-auto px-4 py-2 flex justify-end">
+          <select
+            value={language}
+            onChange={e => setLanguage(e.target.value)}
+            className="border rounded px-2 py-1 text-sm"
+            aria-label="Select language"
+          >
+            <option value="es-DO">Español Dominicano (default)</option>
+            <option value="en">English</option>
+            <option value="zh">Mandarin 中文</option>
+            <option value="ht">Kreyòl Ayisyen</option>
+          </select>
+        </div>
+      </header>
+      <header className="border-b">
         <div className="container mx-auto px-4 py-4 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Palmtree className="h-8 w-8 text-primary" />
@@ -62,10 +98,10 @@ export default function Index() {
         <div className="max-w-4xl mx-auto text-center space-y-8">
           <div className="space-y-4">
             <h1 className="text-5xl font-bold text-foreground">
-              Welcome to Café Manager
+              {t('login_title')}
             </h1>
             <p className="text-xl text-muted-foreground">
-              Streamline your coffee shop operations with powerful inventory management and sales tracking
+              {/* Could add more translation keys for this message if needed */}
             </p>
           </div>
 
@@ -90,7 +126,7 @@ export default function Index() {
               tabIndex={0}
               aria-label="Go to Admin Dashboard or Auth"
             >
-              <h3 className="text-lg font-semibold mb-2">Admin Dashboard</h3>
+              <h3 className="text-lg font-semibold mb-2">{t('admin_dashboard')}</h3>
               <p className="text-sm text-muted-foreground">
                 Full control over inventory, menu items, and system settings
               </p>
@@ -115,7 +151,7 @@ export default function Index() {
               tabIndex={0}
               aria-label="Go to Staff Dashboard or Auth"
             >
-              <h3 className="text-lg font-semibold mb-2">Staff Dashboard</h3>
+              <h3 className="text-lg font-semibold mb-2">{t('staff_dashboard')}</h3>
               <p className="text-sm text-muted-foreground">
                 View inventory levels and receive low-stock alerts
               </p>
@@ -128,7 +164,7 @@ export default function Index() {
               tabIndex={0}
               aria-label="Go to Viewer Dashboard"
             >
-              <h3 className="text-lg font-semibold mb-2">Viewer Dashboard</h3>
+              <h3 className="text-lg font-semibold mb-2">{t('viewer_dashboard')}</h3>
               <p className="text-sm text-muted-foreground">
                 Process sales and track customer purchases
               </p>

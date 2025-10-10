@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
 import { supabase } from '@/lib/supabase';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -22,7 +23,8 @@ interface CartItem extends MenuItem {
 }
 
 export default function ViewerDashboard() {
-  const [language, setLanguage] = useState('es-DO'); // Dominican Spanish default
+  const { t, i18n } = useTranslation();
+  const [language, setLanguage] = useState(i18n.language || 'es-DO'); // Dominican Spanish default
   const { toast } = useToast();
   const [menuItems, setMenuItems] = useState<MenuItem[]>([]);
   const [cart, setCart] = useState<CartItem[]>([]);
@@ -226,10 +228,20 @@ export default function ViewerDashboard() {
   return (
     <div className="min-h-screen bg-background">
       <header className="border-b bg-card">
-        <div className="container mx-auto px-4 py-2 flex justify-end">
+        <div className="container mx-auto px-4 py-4 flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <Palmtree className="h-8 w-8 text-primary" />
+            <div>
+              <h1 className="text-2xl font-bold">{t('pos_title')}</h1>
+              <p className="text-sm text-muted-foreground">{t('pos_subtitle')}</p>
+            </div>
+          </div>
           <select
             value={language}
-            onChange={e => setLanguage(e.target.value)}
+            onChange={e => {
+              setLanguage(e.target.value);
+              i18n.changeLanguage(e.target.value);
+            }}
             className="border rounded px-2 py-1 text-sm"
             aria-label="Select language"
           >
@@ -238,17 +250,6 @@ export default function ViewerDashboard() {
             <option value="zh">Mandarin 中文</option>
             <option value="ht">Kreyòl Ayisyen</option>
           </select>
-        </div>
-      </header>
-      <header className="border-b bg-card">
-        <div className="container mx-auto px-4 py-4">
-          <div className="flex items-center gap-3">
-            <Palmtree className="h-8 w-8 text-primary" />
-            <div>
-              <h1 className="text-2xl font-bold">Point of Sale</h1>
-              <p className="text-sm text-muted-foreground">Process customer orders</p>
-            </div>
-          </div>
         </div>
       </header>
 
@@ -264,7 +265,7 @@ export default function ViewerDashboard() {
               Object.entries(groupedMenuItems).map(([category, items]) => (
                 <Card key={category}>
                   <CardHeader>
-                    <CardTitle>{category}</CardTitle>
+                    <CardTitle>{t(`category_${category.toLowerCase()}`, { defaultValue: category })}</CardTitle>
                   </CardHeader>
                   <CardContent>
                     <div className="grid sm:grid-cols-2 gap-4">
@@ -275,11 +276,11 @@ export default function ViewerDashboard() {
                           onClick={() => addToCart(item)}
                         >
                           <div className="flex justify-between items-start mb-2">
-                            <h3 className="font-semibold">{item.name}</h3>
+                            <h3 className="font-semibold">{t(`item_${item.name.toLowerCase()}`, { defaultValue: item.name })}</h3>
                             <span className="text-lg font-bold text-accent">${item.price.toFixed(2)}</span>
                           </div>
                           {item.description && (
-                            <p className="text-sm text-muted-foreground">{item.description}</p>
+                            <p className="text-sm text-muted-foreground">{t(`desc_${item.description.toLowerCase()}`, { defaultValue: item.description })}</p>
                           )}
                         </div>
                       ))}
@@ -296,13 +297,13 @@ export default function ViewerDashboard() {
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <ShoppingCart className="h-5 w-5" />
-                  Current Order
+                  {t('current_order')}
                 </CardTitle>
-                <CardDescription>{cart.length} items</CardDescription>
+                <CardDescription>{t('cart_items', { count: cart.length })}</CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
                 {cart.length === 0 ? (
-                  <p className="text-center py-8 text-muted-foreground">Cart is empty</p>
+                  <p className="text-center py-8 text-muted-foreground">{t('cart_empty')}</p>
                 ) : (
                   <>
                     <div className="space-y-3 max-h-[300px] overflow-y-auto">
@@ -345,7 +346,7 @@ export default function ViewerDashboard() {
 
                     <div className="space-y-3 pt-4 border-t">
                       <div className="space-y-2">
-                        <Label htmlFor="discountCode">Discount Code</Label>
+                        <Label htmlFor="discountCode">{t('discount_code')}</Label>
                         <Input
                           id="discountCode"
                           type="text"
@@ -376,40 +377,40 @@ export default function ViewerDashboard() {
                           }}
                         />
                         {discountCodeError && (
-                          <div className="text-red-600 text-sm">{discountCodeError}</div>
+                          <div className="text-red-600 text-sm">{t('discount_error', { error: discountCodeError })}</div>
                         )}
                         {discountCodeValid && (
-                          <div className="text-green-600 text-sm">Code valid! Discount applied.</div>
+                          <div className="text-green-600 text-sm">{t('discount_applied')}</div>
                         )}
                       </div>
 
                       <div className="space-y-2">
-                        <Label htmlFor="payment">Payment Method</Label>
+                        <Label htmlFor="payment">{t('payment_method')}</Label>
                         <Select value={paymentMethod} onValueChange={setPaymentMethod}>
                           <SelectTrigger>
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>
-                            <SelectItem value="cash">Cash</SelectItem>
-                            <SelectItem value="card">Card</SelectItem>
-                            <SelectItem value="mobile">Mobile</SelectItem>
+                            <SelectItem value="cash">{t('pay_cash')}</SelectItem>
+                            <SelectItem value="card">{t('pay_card')}</SelectItem>
+                            <SelectItem value="mobile">{t('pay_mobile')}</SelectItem>
                           </SelectContent>
                         </Select>
                       </div>
 
                       <div className="space-y-1 pt-2">
                         <div className="flex justify-between text-sm">
-                          <span>Subtotal:</span>
+                          <span>{t('subtotal')}</span>
                           <span>${calculateSubtotal().toFixed(2)}</span>
                         </div>
                         {discountCodeValid && parseFloat(discount) > 0 && (
                           <div className="flex justify-between text-sm text-accent">
-                            <span>Discount:</span>
+                            <span>{t('discount')}</span>
                             <span>-${parseFloat(discount).toFixed(2)}</span>
                           </div>
                         )}
                         <div className="flex justify-between text-lg font-bold pt-2 border-t">
-                          <span>Total:</span>
+                          <span>{t('total')}</span>
                           <span>${calculateTotal().toFixed(2)}</span>
                         </div>
                       </div>
@@ -420,7 +421,7 @@ export default function ViewerDashboard() {
                         onClick={processSale}
                         disabled={processingPayment || cart.length === 0}
                       >
-                        {processingPayment ? 'Processing...' : 'Complete Sale'}
+                        {processingPayment ? t('processing') : t('complete_sale')}
                       </Button>
                     </div>
                   </>

@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { nanoid } from 'nanoid';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
+import { useTranslation } from 'react-i18next';
 import { supabase } from '@/lib/supabase';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -23,6 +24,8 @@ interface InventoryItem {
 }
 
 export default function StaffDashboard() {
+  const { t, i18n } = useTranslation();
+  const [language, setLanguage] = useState('es-DO'); // Dominican Spanish default
   // Discount code generation state
   const [discountValue, setDiscountValue] = useState('');
   const [generatedCode, setGeneratedCode] = useState('');
@@ -118,11 +121,44 @@ export default function StaffDashboard() {
   return (
     <div className="min-h-screen bg-background">
       <header className="border-b bg-card">
+        <div className="container mx-auto px-4 py-2 flex justify-end">
+          <select
+            value={language}
+            onChange={e => {
+              setLanguage(e.target.value);
+              i18n.changeLanguage(e.target.value);
+            }}
+            className="border rounded px-2 py-1 text-sm"
+            aria-label="Select language"
+          >
+            <option value="es-DO">Español Dominicano (default)</option>
+            <option value="en">English</option>
+            <option value="zh">Mandarin 中文</option>
+            <option value="ht">Kreyòl Ayisyen</option>
+          </select>
+        </div>
+      </header>
+      <header className="border-b bg-card">
+        <div className="container mx-auto px-4 py-2 flex justify-end">
+          <select
+            value={language}
+            onChange={e => setLanguage(e.target.value)}
+            className="border rounded px-2 py-1 text-sm"
+            aria-label="Select language"
+          >
+            <option value="es-DO">Español Dominicano (default)</option>
+            <option value="en">English</option>
+            <option value="zh">Mandarin 中文</option>
+            <option value="ht">Kreyòl Ayisyen</option>
+          </select>
+        </div>
+      </header>
+      <header className="border-b bg-card">
         <div className="container mx-auto px-4 py-4 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <Palmtree className="h-8 w-8 text-primary" />
             <div>
-              <h1 className="text-2xl font-bold">Staff Dashboard</h1>
+              <h1 className="text-2xl font-bold">{t('staff_dashboard')}</h1>
               <p className="text-sm text-muted-foreground">Welcome, {profile?.full_name}</p>
             </div>
           </div>

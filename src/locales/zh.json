@@ -1,0 +1,14 @@
+{
+  "pos_title": "销售点",
+  "pos_subtitle": "处理客户订单",
+  "login_title": "La Grande Cafeteria",
+  "login_subtitle": "登录以管理您的咖啡馆",
+  "admin_dashboard": "管理员面板",
+  "staff_dashboard": "员工面板",
+  "viewer_dashboard": "销售面板",
+  "email_confirmed": "邮箱已确认！",
+  "redirecting": "{{count}} 秒后跳转到面板...",
+  "go_dashboard": "立即前往面板",
+  "not_found": "页面未找到！",
+  "return_home": "返回首页"
+}

@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { Button } from '@/components/ui/button';
@@ -20,6 +21,8 @@ const signupSchema = loginSchema.extend({
 });
 
 export default function Auth() {
+  const { t, i18n } = useTranslation();
+  const [language, setLanguage] = useState('es-DO'); // Dominican Spanish default
   const [isLoading, setIsLoading] = useState(false);
   const [loginForm, setLoginForm] = useState({ email: '', password: '' });
   const [signupForm, setSignupForm] = useState({ email: '', password: '', fullName: '' });
@@ -130,13 +133,42 @@ export default function Auth() {
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-background p-4">
+      <div className="absolute top-4 right-4">
+        <select
+          value={language}
+          onChange={e => {
+            setLanguage(e.target.value);
+            i18n.changeLanguage(e.target.value);
+          }}
+          className="border rounded px-2 py-1 text-sm"
+          aria-label="Select language"
+        >
+          <option value="es-DO">Español Dominicano (default)</option>
+          <option value="en">English</option>
+          <option value="zh">Mandarin 中文</option>
+          <option value="ht">Kreyòl Ayisyen</option>
+        </select>
+      </div>
+      <div className="absolute top-4 right-4">
+        <select
+          value={language}
+          onChange={e => setLanguage(e.target.value)}
+          className="border rounded px-2 py-1 text-sm"
+          aria-label="Select language"
+        >
+          <option value="es-DO">Español Dominicano (default)</option>
+          <option value="en">English</option>
+          <option value="zh">Mandarin 中文</option>
+          <option value="ht">Kreyòl Ayisyen</option>
+        </select>
+      </div>
       <Card className="w-full max-w-md">
         <CardHeader className="text-center">
           <div className="flex justify-center mb-4">
             <Palmtree className="h-12 w-12 text-primary" />
           </div>
-          <CardTitle className="text-2xl">La Grande Cafeteria</CardTitle>
-          <CardDescription>Sign in to manage your coffee shop</CardDescription>
+          <CardTitle className="text-2xl">{t('login_title')}</CardTitle>
+          <CardDescription>{t('login_subtitle')}</CardDescription>
         </CardHeader>
         <CardContent>
           <Tabs value={activeTab} onValueChange={v => setActiveTab(v as 'login' | 'signup')}>

@@ -1,0 +1,14 @@
+{
+  "pos_title": "Point of Sale",
+  "pos_subtitle": "Process customer orders",
+  "login_title": "La Grande Cafeteria",
+  "login_subtitle": "Sign in to manage your coffee shop",
+  "admin_dashboard": "Admin Dashboard",
+  "staff_dashboard": "Staff Dashboard",
+  "viewer_dashboard": "Sales Dashboard",
+  "email_confirmed": "Email Confirmed!",
+  "redirecting": "Redirecting to dashboard in {{count}} seconds...",
+  "go_dashboard": "Go to Dashboard Now",
+  "not_found": "Page not found!",
+  "return_home": "Return to Home"
+}

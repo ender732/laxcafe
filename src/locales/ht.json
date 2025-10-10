@@ -1,0 +1,14 @@
+{
+  "pos_title": "Pwen Vant",
+  "pos_subtitle": "Trete lòd kliyan yo",
+  "login_title": "La Grande Cafeteria",
+  "login_subtitle": "Konekte pou jere kafeterya ou",
+  "admin_dashboard": "Panèl Administrasyon",
+  "staff_dashboard": "Panèl Anplwaye",
+  "viewer_dashboard": "Panèl Vant",
+  "email_confirmed": "Imèl konfime!",
+  "redirecting": "Ap redirije nan panèl la nan {{count}} segonn...",
+  "go_dashboard": "Ale nan Panèl Kounye a",
+  "not_found": "Paj pa jwenn!",
+  "return_home": "Retounen lakay ou"
+}
