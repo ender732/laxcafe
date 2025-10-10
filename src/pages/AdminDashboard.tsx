@@ -15,39 +15,43 @@ import Papa from 'papaparse';
 import jsPDF from 'jspdf';
 import { saveAs } from 'file-saver';
 
-interface InventoryItem {
-  id: number;
-  name: string;
-  description: string | null;
-  sku: string | null;
-  category: string | null;
-  supplier: string | null;
-  cost_per_unit: number;
-  quantity: number;
-  unit: string;
-  threshold: number;
-  waste: number;
-}
-
-interface DiscountCode {
-  id: number;
-  code: string;
-  value: number;
-  used: boolean;
-  created_at: string;
-  created_by: string | null;
-  profiles?: { full_name: string }[];
-  staff_name?: string | null;
-}
-
 export default function AdminDashboard() {
-  const [exportType, setExportType] = useState('csv');
+  interface InventoryItem {
+    id: number;
+    name: string;
+    description: string | null;
+    sku: string | null;
+    category: string | null;
+    supplier: string | null;
+    cost_per_unit: number;
+    quantity: number;
+    unit: string;
+    threshold: number;
+    waste: number;
+  }
+
+  interface DiscountCode {
+    id: number;
+    code: string;
+    value: number;
+    used: boolean;
+    created_at: string;
+    created_by: string | null;
+    profiles?: { full_name: string }[];
+    staff_name?: string | null;
+  }
+
+  // (Removed duplicate useTranslation hook)
+  // Export type state for discount code log
+  const [exportType, setExportType] = useState<'csv' | 'pdf'>('csv');
+
+  // Export handler for discount code log
   const handleExport = () => {
     const exportData = discountCodes.map(code => ({
       Code: code.code,
       Amount: code.value,
       Used: code.used ? 'Yes' : 'No',
-      CreatedBy: code.staff_name || code.created_by || '-',
+      Staff: code.staff_name || '-',
       CreatedAt: new Date(code.created_at).toLocaleString(),
     }));
     if (exportType === 'csv') {
@@ -57,7 +61,7 @@ export default function AdminDashboard() {
     } else if (exportType === 'pdf') {
       const doc = new jsPDF();
       doc.text('Discount Code Log', 10, 10);
-      let y = 20;
+  const y = 20;
       exportData.forEach((row, i) => {
         doc.text(Object.values(row).join(' | '), 10, y + i * 8);
       });
@@ -65,6 +69,15 @@ export default function AdminDashboard() {
     }
     // Add more formats if needed
   };
+  // Helper to get translated inventory fields
+  const getTranslated = (type: 'name' | 'category' | 'description', value: string | null) => {
+    if (!value) return '-';
+    const key = `inventory.${type}.${value}`;
+    const translated = t(key);
+    return translated === key ? value : translated;
+  };
+
+  // (Removed misplaced code fragment)
   const [codePage, setCodePage] = useState(1);
   const codesPerPage = 10;
   const { t, i18n } = useTranslation();
@@ -390,7 +403,7 @@ export default function AdminDashboard() {
             <div className="flex gap-2 mb-4 justify-end">
               <select
                 value={exportType}
-                onChange={e => setExportType(e.target.value)}
+                onChange={e => setExportType(e.target.value as 'csv' | 'pdf')}
                 className="border rounded px-2 py-1 text-sm"
                 aria-label="Export file type"
               >
@@ -614,16 +627,16 @@ export default function AdminDashboard() {
                   <TableBody>
                     {inventory.map((item) => (
                       <TableRow key={item.id}>
-                        <TableCell className="font-medium">{item.name}</TableCell>
-                        <TableCell>{item.category || '-'}</TableCell>
+                        <TableCell className="font-medium">{getTranslated('name', item.name)}</TableCell>
+                        <TableCell>{getTranslated('category', item.category)}</TableCell>
                         <TableCell>{item.quantity}</TableCell>
                         <TableCell>{item.unit}</TableCell>
                         <TableCell>${item.cost_per_unit.toFixed(2)}</TableCell>
                         <TableCell>
                           {item.quantity <= item.threshold ? (
-                            <span className="text-destructive font-medium">Low Stock</span>
+                            <span className="text-destructive font-medium">{t('low_stock')}</span>
                           ) : (
-                            <span className="text-accent">In Stock</span>
+                            <span className="text-accent">{t('in_stock')}</span>
                           )}
                         </TableCell>
                         <TableCell className="text-right">

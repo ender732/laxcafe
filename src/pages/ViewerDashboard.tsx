@@ -1,3 +1,5 @@
+
+
 import { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { supabase } from '@/lib/supabase';
@@ -9,20 +11,20 @@ import { useToast } from '@/hooks/use-toast';
 import { Palmtree, ShoppingCart, Trash2, Plus, Minus } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
-interface MenuItem {
-  id: number;
-  name: string;
-  description: string | null;
-  category: string | null;
-  price: number;
-  is_active: boolean;
-}
-
-interface CartItem extends MenuItem {
-  quantity: number;
-}
-
 export default function ViewerDashboard() {
+  interface MenuItem {
+    id: number;
+    name: string;
+    description: string | null;
+    category: string | null;
+    price: number;
+    is_active: boolean;
+  }
+
+  interface CartItem extends MenuItem {
+    quantity: number;
+  }
+
   const { t, i18n } = useTranslation();
   const [language, setLanguage] = useState(i18n.language || 'es-DO'); // Dominican Spanish default
   const { toast } = useToast();
@@ -35,6 +37,14 @@ export default function ViewerDashboard() {
   const [discountCode, setDiscountCode] = useState('');
   const [discountCodeValid, setDiscountCodeValid] = useState(false);
   const [discountCodeError, setDiscountCodeError] = useState('');
+  // Helper to get translated menu fields
+  const getTranslated = (type: 'name' | 'category' | 'description', value: string | null) => {
+    if (!value) return '';
+    const key = `menu.${type}.${value}`;
+    const translated = t(key);
+    return translated === key ? value : translated;
+  };
+
 
   useEffect(() => {
     const fetchMenuItems = async () => {
@@ -265,7 +275,7 @@ export default function ViewerDashboard() {
               Object.entries(groupedMenuItems).map(([category, items]) => (
                 <Card key={category}>
                   <CardHeader>
-                    <CardTitle>{t(`category_${category.toLowerCase()}`, { defaultValue: category })}</CardTitle>
+                    <CardTitle>{getTranslated('category', category)}</CardTitle>
                   </CardHeader>
                   <CardContent>
                     <div className="grid sm:grid-cols-2 gap-4">
@@ -276,11 +286,11 @@ export default function ViewerDashboard() {
                           onClick={() => addToCart(item)}
                         >
                           <div className="flex justify-between items-start mb-2">
-                            <h3 className="font-semibold">{t(`item_${item.name.toLowerCase()}`, { defaultValue: item.name })}</h3>
+                            <h3 className="font-semibold">{getTranslated('name', item.name)}</h3>
                             <span className="text-lg font-bold text-accent">${item.price.toFixed(2)}</span>
                           </div>
                           {item.description && (
-                            <p className="text-sm text-muted-foreground">{t(`desc_${item.description.toLowerCase()}`, { defaultValue: item.description })}</p>
+                            <p className="text-sm text-muted-foreground">{getTranslated('description', item.description)}</p>
                           )}
                         </div>
                       ))}
@@ -310,7 +320,7 @@ export default function ViewerDashboard() {
                       {cart.map(item => (
                         <div key={item.id} className="flex justify-between items-center p-3 rounded-lg bg-muted">
                           <div className="flex-1">
-                            <p className="font-medium">{item.name}</p>
+                            <p className="font-medium">{getTranslated('name', item.name)}</p>
                             <p className="text-sm text-muted-foreground">${item.price.toFixed(2)} each</p>
                           </div>
                           <div className="flex items-center gap-2">

@@ -106,6 +106,15 @@ export default function StaffDashboard() {
 
   const lowStockItems = inventory.filter(item => item.quantity <= item.threshold);
 
+  // Helper to get translated inventory fields
+  const getTranslated = (type: 'name' | 'category' | 'description', value: string | null) => {
+    if (!value) return '-';
+    const key = `inventory.${type}.${value}`;
+    const translated = t(key);
+    // If translation is missing, t returns the key itself
+    return translated === key ? value : translated;
+  };
+
   // Show loading spinner until profile is loaded
   if (!profile) {
     return (
@@ -233,8 +242,11 @@ export default function StaffDashboard() {
                 {lowStockItems.map(item => (
                   <div key={item.id} className="flex justify-between items-center p-3 rounded-lg bg-muted">
                     <div>
-                      <p className="font-medium">{item.name}</p>
-                      <p className="text-sm text-muted-foreground">{item.category}</p>
+                      <p className="font-medium">{getTranslated('name', item.name)}</p>
+                      <p className="text-sm text-muted-foreground">{getTranslated('category', item.category)}</p>
+                      {item.description && (
+                        <p className="text-xs text-muted-foreground">{getTranslated('description', item.description)}</p>
+                      )}
                     </div>
                     <div className="text-right">
                       <p className="font-medium text-destructive">{item.quantity} {item.unit}</p>
@@ -280,8 +292,8 @@ export default function StaffDashboard() {
                   <TableBody>
                     {filteredInventory.map((item) => (
                       <TableRow key={item.id}>
-                        <TableCell className="font-medium">{item.name}</TableCell>
-                        <TableCell>{item.category || '-'}</TableCell>
+                        <TableCell className="font-medium">{getTranslated('name', item.name)}</TableCell>
+                        <TableCell>{getTranslated('category', item.category)}</TableCell>
                         <TableCell>{item.supplier || '-'}</TableCell>
                         <TableCell>{item.quantity}</TableCell>
                         <TableCell>{item.unit}</TableCell>
@@ -289,10 +301,10 @@ export default function StaffDashboard() {
                           {item.quantity <= item.threshold ? (
                             <span className="inline-flex items-center gap-1 text-destructive font-medium">
                               <AlertTriangle className="h-4 w-4" />
-                              Low Stock
+                              {t('low_stock')}
                             </span>
                           ) : (
-                            <span className="text-accent font-medium">In Stock</span>
+                            <span className="text-accent font-medium">{t('in_stock')}</span>
                           )}
                         </TableCell>
                       </TableRow>
