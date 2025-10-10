@@ -16,6 +16,11 @@ import jsPDF from 'jspdf';
 import { saveAs } from 'file-saver';
 
 export default function AdminDashboard() {
+  // State for missing translation prompt
+  const [missingTranslation, setMissingTranslation] = useState<{ key: string; value: string; type: string } | null>(null);
+  const [newTranslation, setNewTranslation] = useState('');
+  const [pendingMissing, setPendingMissing] = useState<{ key: string; value: string; type: string }[]>([]);
+
   interface InventoryItem {
     id: number;
     name: string;
@@ -74,8 +79,22 @@ export default function AdminDashboard() {
     if (!value) return '-';
     const key = `inventory.${type}.${value}`;
     const translated = t(key);
+    // If translation is missing and user is admin, add to pendingMissing
+    if (translated === key && profile?.role === 'admin') {
+      if (!pendingMissing.some(m => m.key === key)) {
+        setPendingMissing(prev => [...prev, { key, value, type }]);
+      }
+    }
     return translated === key ? value : translated;
   };
+
+  // Effect to show missing translation prompt after render
+  useEffect(() => {
+    if (!missingTranslation && pendingMissing.length > 0) {
+      setMissingTranslation(pendingMissing[0]);
+      setPendingMissing(prev => prev.slice(1));
+    }
+  }, [pendingMissing, missingTranslation]);
 
   // (Removed misplaced code fragment)
   const [codePage, setCodePage] = useState(1);
@@ -359,6 +378,44 @@ export default function AdminDashboard() {
       </header>
 
       <main className="container mx-auto px-4 py-8">
+        {/* Modal for missing translation */}
+        {missingTranslation && (
+          <Dialog open={true} onOpenChange={() => setMissingTranslation(null)}>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>Missing Translation</DialogTitle>
+                <DialogDescription>
+                  Enter translation for <b>{missingTranslation.value}</b> ({missingTranslation.type}) in language: <b>{i18n.language}</b>
+                </DialogDescription>
+              </DialogHeader>
+              <form
+                onSubmit={async e => {
+                  e.preventDefault();
+                  // Save translation to i18next (local for now, can be extended to backend)
+                  i18n.addResource(i18n.language, 'inventory', `${missingTranslation.type}.${missingTranslation.value}`, newTranslation);
+                  setMissingTranslation(null);
+                  setNewTranslation('');
+                  toast({ title: 'Translation added', description: `Translation for ${missingTranslation.value} saved.` });
+                }}
+                className="space-y-4"
+              >
+                <Label htmlFor="translation">Translation</Label>
+                <Input
+                  id="translation"
+                  value={newTranslation}
+                  onChange={e => setNewTranslation(e.target.value)}
+                  required
+                />
+                <div className="flex gap-2 justify-end">
+                  <Button type="button" variant="outline" onClick={() => setMissingTranslation(null)}>
+                    Cancel
+                  </Button>
+                  <Button type="submit">Save</Button>
+                </div>
+              </form>
+            </DialogContent>
+          </Dialog>
+        )}
         {/* Dashboard Cards */}
         <div className="grid gap-6 mb-8 md:grid-cols-3">
           <Card>
