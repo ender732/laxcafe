@@ -59,7 +59,7 @@ export default function EmailConfirmation() {
       <Card className="w-full max-w-md text-center">
         <CardHeader>
           <div className="flex justify-center mb-4">
-            <Palmtree className="h-12 w-12 text-primary" />
+            <Palmtree className="h-12 w-12 text-green-600 drop-shadow-neon animate-spin-slow" />
           </div>
           <CheckCircle2 className="h-16 w-16 text-accent mx-auto mb-4" />
           <CardTitle className="text-2xl">{t('email_confirmed')}</CardTitle>

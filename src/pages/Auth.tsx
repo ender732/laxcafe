@@ -10,7 +10,9 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useToast } from '@/hooks/use-toast';
 import { Palmtree } from 'lucide-react';
+import CoconutTreeLogo from '@/components/ui/CoconutTreeLogo';
 import { z } from 'zod';
+import type { ZodError } from 'zod';
 
 const loginSchema = z.object({
   email: z.string().email('Invalid email address'),
@@ -37,11 +39,15 @@ export default function Auth() {
     e.preventDefault();
     try {
       loginSchema.parse(loginForm);
-    } catch (error: any) {
+  } catch (error: unknown) {
+      let message = 'Unknown error';
+      if (error && typeof error === 'object' && 'errors' in error && Array.isArray((error as ZodError).errors)) {
+        message = (error as ZodError).errors[0]?.message || message;
+      }
       toast({
         variant: 'destructive',
         title: 'Validation Error',
-        description: error.errors[0].message,
+        description: message,
       });
       return;
     }
@@ -77,11 +83,15 @@ export default function Auth() {
     
     try {
       signupSchema.parse(signupForm);
-    } catch (error: any) {
+  } catch (error: unknown) {
+      let message = 'Unknown error';
+      if (error && typeof error === 'object' && 'errors' in error && Array.isArray((error as ZodError).errors)) {
+        message = (error as ZodError).errors[0]?.message || message;
+      }
       toast({
         variant: 'destructive',
         title: 'Validation Error',
-        description: error.errors[0].message,
+        description: message,
       });
       return;
     }
@@ -137,7 +147,7 @@ export default function Auth() {
           }}
         >
           <div className="flex justify-center mb-4">
-            <Palmtree className="h-12 w-12 text-pink-500 animate-spin drop-shadow-neon" />
+            <Palmtree className="h-12 w-12 text-green-600 drop-shadow-neon animate-spin-slow" />
           </div>
           <h2 className="text-2xl font-bold text-pink-400 drop-shadow-neon mb-2">Loading your dashboard...</h2>
           <p className="text-cyan-200">Please wait while we load your profile.</p>
@@ -167,7 +177,7 @@ export default function Auth() {
       <Card className="w-full max-w-md">
         <CardHeader className="text-center">
           <div className="flex justify-center mb-4">
-            <Palmtree className="h-12 w-12 text-primary" />
+            <CoconutTreeLogo size={48} />
           </div>
           <CardTitle className="text-2xl">{t('login_title')}</CardTitle>
           <CardDescription>{t('login_subtitle')}</CardDescription>

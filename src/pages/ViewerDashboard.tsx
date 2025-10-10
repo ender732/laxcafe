@@ -1,6 +1,8 @@
+import CoconutTreeLogo from '@/components/ui/CoconutTreeLogo';
 
 
 import { useState, useEffect } from 'react';
+import React from 'react';
 import { useRef } from 'react';
 import gsap from 'gsap';
 import { motion } from 'framer-motion';
@@ -15,6 +17,7 @@ import { Palmtree, ShoppingCart, Trash2, Plus, Minus } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 export default function ViewerDashboard() {
+  const [showPalmTreeCelebration, setShowPalmTreeCelebration] = useState(false);
   // Refs for animation
   const menuRef = useRef<HTMLDivElement>(null);
   const cartRef = useRef<HTMLDivElement>(null);
@@ -180,7 +183,7 @@ export default function ViewerDashboard() {
     }
 
     setProcessingPayment(true);
-    try {
+  try {
       const subtotal = calculateSubtotal();
       const discountAmount = discountCodeValid ? parseFloat(discount) || 0 : 0;
       const total = calculateTotal();
@@ -253,6 +256,8 @@ export default function ViewerDashboard() {
         title: 'Success!',
         description: `Sale completed. Total: $${total.toFixed(2)}`,
       });
+      setShowPalmTreeCelebration(true);
+      setTimeout(() => setShowPalmTreeCelebration(false), 2500);
       setCart([]);
       setDiscount('0');
       setDiscountCode('');
@@ -269,121 +274,137 @@ export default function ViewerDashboard() {
     }
   };
 
-  const groupedMenuItems = menuItems.reduce((acc, item) => {
-    const category = item.category || 'Other';
-    if (!acc[category]) acc[category] = [];
-    acc[category].push(item);
-    return acc;
-  }, {} as Record<string, MenuItem[]>);
+  // Group menu items by category for display
+  const groupedMenuItems: Record<string, MenuItem[]> = {};
+  menuItems.forEach(item => {
+    const category = item.category || t('other_category');
+    if (!groupedMenuItems[category]) groupedMenuItems[category] = [];
+    groupedMenuItems[category].push(item);
+  });
 
   return (
-  <div className="min-h-screen bg-gradient-to-br from-yellow-100 via-white to-blue-100">
-      <header className="border-b bg-card">
-        <div className="container mx-auto px-4 py-4 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <Palmtree className="h-8 w-8 text-primary" />
-            <div>
-              <h1 className="text-2xl font-bold">{t('pos_title')}</h1>
-              <p className="text-sm text-muted-foreground">{t('pos_subtitle')}</p>
-            </div>
-          </div>
-          <div className="flex items-center gap-4">
-            <select
-              value={language}
-              onChange={async e => {
-                const newLang = e.target.value;
-                setLanguage(newLang);
-                i18n.changeLanguage(newLang);
-              }}
-              className="border rounded px-2 py-1 text-sm"
-              aria-label={t('select_language')}
-            >
-              <option value="es-DO">{t('esDO')}</option>
-              <option value="en">{t('en')}</option>
-              <option value="zh">{t('zh')}</option>
-              <option value="ht">{t('ht')}</option>
-            </select>
-          </div>
-          {/* Viewer translation prompt modal */}
-          {missingTranslation && (
-            <motion.div
-              initial={{ opacity: 0, scale: 0.8 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.8 }}
-              transition={{ duration: 0.4, type: 'spring', stiffness: 120 }}
-              className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50"
-            >
-              <motion.div
-                initial={{ boxShadow: '0 0 0px #fff' }}
-                animate={{ boxShadow: '0 0 24px #00fff7, 0 0 48px #ff00cc' }}
-                transition={{ duration: 0.8 }}
-                className="w-96 rounded-xl p-6 neon-glow"
-                style={{
-                  background: 'linear-gradient(135deg, #18181b 60%, #1a0033 100%)',
-                  border: '2px solid #ff00cc',
-                  boxShadow: '0 0 32px #ff00cc, 0 0 16px #00fff7',
-                }}
-              >
-                <h2 className="text-lg font-bold mb-2 text-pink-400 drop-shadow-neon">{t('Missing Translation')}</h2>
-                <p className="mb-2 text-cyan-200">{t('Missing translation description', { value: missingTranslation.value, field: missingTranslation.field, lang: missingTranslation.lang })}</p>
-                <input
-                  className="border p-2 w-full mb-2 bg-black text-cyan-200 border-cyan-400 neon-glow"
-                  value={adminTranslation}
-                  onChange={e => setAdminTranslation(e.target.value)}
-                  placeholder={t('Enter translation')}
-                />
-                <div className="flex gap-2 justify-end mt-4">
-                  <button className="px-4 py-2 bg-pink-600 text-white rounded neon-glow" onClick={handleAdminTranslationSave}>{t('save')}</button>
-                  <button className="px-4 py-2 bg-gray-800 text-cyan-200 rounded neon-glow" onClick={() => setMissingTranslation(null)}>{t('cancel')}</button>
-                </div>
-              </motion.div>
-            </motion.div>
-          )}
+    <>
+      {showPalmTreeCelebration && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-40">
+          <motion.div
+            initial={{ opacity: 0, scale: 0.7 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.7 }}
+            transition={{ duration: 0.5, type: 'spring', stiffness: 120 }}
+            className="flex flex-col items-center justify-center"
+          >
+            <Palmtree className="h-24 w-24 text-green-600 drop-shadow-neon animate-spin-slow" />
+            <div className="mt-4 text-2xl font-bold text-green-600 drop-shadow-lg">Gracias Amigo</div>
+          </motion.div>
         </div>
-      </header>
-
-      <main className="container mx-auto px-4 py-8">
-        <div className="grid lg:grid-cols-3 gap-6">
-          {/* Menu Items */}
-          <div ref={menuRef} className="lg:col-span-2 space-y-6">
-            {loading ? (
-              <Card>
-                <CardContent className="py-8 text-center">Loading menu...</CardContent>
-              </Card>
-            ) : (
-              Object.entries(groupedMenuItems).map(([category, items]) => (
-                <Card key={category}>
-                  <CardHeader>
-                    <CardTitle>{getTranslated('category', category)}</CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <div className="grid sm:grid-cols-2 gap-4">
-                      {items.map(item => (
-                        <div
-                          key={item.id}
-                          className="p-4 rounded-lg border bg-white shadow-md hover:bg-yellow-200 transition-colors cursor-pointer"
-                          style={{ borderColor: '#FFD700', boxShadow: '0 2px 12px rgba(255,215,0,0.12)' }}
-                          onClick={() => {
-                            gsap.to(`#menu-item-${item.id}`, { scale: 1.08, backgroundColor: '#FFFACD', duration: 0.2, yoyo: true, repeat: 1 });
-                            addToCart(item);
-                          }}
-                          id={`menu-item-${item.id}`}
-                        >
-                          <div className="flex justify-between items-start mb-2">
-                            <h3 className="font-semibold">{getTranslated('name', item.name)}</h3>
-                            <span className="text-lg font-bold text-accent">${item.price.toFixed(2)}</span>
-                          </div>
-                          {item.description && (
-                            <p className="text-sm text-muted-foreground">{getTranslated('description', item.description)}</p>
-                          )}
-                        </div>
-                      ))}
-                    </div>
-                  </CardContent>
-                </Card>
-              ))
+      )}
+      <div className="min-h-screen bg-gradient-to-br from-yellow-100 via-white to-blue-100">
+        <header className="border-b bg-card">
+          <div className="container mx-auto px-4 py-4 flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <CoconutTreeLogo size={32} />
+              <div>
+                <h1 className="text-2xl font-bold">{t('pos_title')}</h1>
+                <p className="text-sm text-muted-foreground">{t('pos_subtitle')}</p>
+              </div>
+            </div>
+            <div className="flex items-center gap-4">
+              <select
+                value={language}
+                onChange={async e => {
+                  const newLang = e.target.value;
+                  setLanguage(newLang);
+                  i18n.changeLanguage(newLang);
+                }}
+                className="border rounded px-2 py-1 text-sm"
+                aria-label={t('select_language')}
+              >
+                <option value="es-DO">{t('esDO')}</option>
+                <option value="en">{t('en')}</option>
+                <option value="zh">{t('zh')}</option>
+                <option value="ht">{t('ht')}</option>
+              </select>
+            </div>
+            {/* Viewer translation prompt modal */}
+            {missingTranslation && (
+              <motion.div
+                initial={{ opacity: 0, scale: 0.8 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.8 }}
+                transition={{ duration: 0.4, type: 'spring', stiffness: 120 }}
+                className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50"
+              >
+                <motion.div
+                  initial={{ boxShadow: '0 0 0px #fff' }}
+                  animate={{ boxShadow: '0 0 24px #00fff7, 0 0 48px #ff00cc' }}
+                  transition={{ duration: 0.8 }}
+                  className="w-96 rounded-xl p-6 neon-glow"
+                  style={{
+                    background: 'linear-gradient(135deg, #18181b 60%, #1a0033 100%)',
+                    border: '2px solid #ff00cc',
+                    boxShadow: '0 0 32px #ff00cc, 0 0 16px #00fff7',
+                  }}
+                >
+                  <h2 className="text-lg font-bold mb-2 text-pink-400 drop-shadow-neon">{t('Missing Translation')}</h2>
+                  <p className="mb-2 text-cyan-200">{t('Missing translation description', { value: missingTranslation.value, field: missingTranslation.field, lang: missingTranslation.lang })}</p>
+                  <input
+                    className="border p-2 w-full mb-2 bg-black text-cyan-200 border-cyan-400 neon-glow"
+                    value={adminTranslation}
+                    onChange={e => setAdminTranslation(e.target.value)}
+                    placeholder={t('Enter translation')}
+                  />
+                  <div className="flex gap-2 justify-end mt-4">
+                    <button className="px-4 py-2 bg-pink-600 text-white rounded neon-glow" onClick={handleAdminTranslationSave}>{t('save')}</button>
+                    <button className="px-4 py-2 bg-gray-800 text-cyan-200 rounded neon-glow" onClick={() => setMissingTranslation(null)}>{t('cancel')}</button>
+                  </div>
+                </motion.div>
+              </motion.div>
             )}
           </div>
+        </header>
+
+        <main className="container mx-auto px-4 py-8">
+          <div className="grid lg:grid-cols-3 gap-6">
+            {/* Menu Items grouped by category */}
+            <div ref={menuRef} className="lg:col-span-2 space-y-6">
+              {loading ? (
+                <Card>
+                  <CardContent className="py-8 text-center">Loading menu...</CardContent>
+                </Card>
+              ) : (
+                Object.entries(groupedMenuItems).map(([category, items]) => (
+                  <Card key={category}>
+                    <CardHeader>
+                      <CardTitle>{getTranslated('category', category)}</CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="grid sm:grid-cols-2 gap-4">
+                        {items.map(item => (
+                          <div
+                            key={item.id}
+                            className="p-4 rounded-lg border bg-white shadow-md hover:bg-yellow-200 transition-colors cursor-pointer"
+                            style={{ borderColor: '#FFD700', boxShadow: '0 2px 12px rgba(255,215,0,0.12)' }}
+                            onClick={() => {
+                              gsap.to(`#menu-item-${item.id}`, { scale: 1.08, backgroundColor: '#FFFACD', duration: 0.2, yoyo: true, repeat: 1 });
+                              addToCart(item);
+                            }}
+                            id={`menu-item-${item.id}`}
+                          >
+                            <div className="flex justify-between items-start mb-2">
+                              <h3 className="font-semibold">{getTranslated('name', item.name)}</h3>
+                              <span className="text-lg font-bold text-accent">${item.price.toFixed(2)}</span>
+                            </div>
+                            {item.description && (
+                              <p className="text-sm text-muted-foreground">{getTranslated('description', item.description)}</p>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    </CardContent>
+                  </Card>
+                ))
+              )}
+            </div>
 
           {/* Cart */}
           <div ref={cartRef} className="lg:col-span-1">
@@ -532,5 +553,6 @@ export default function ViewerDashboard() {
         </div>
       </main>
     </div>
+    </>
   );
 }

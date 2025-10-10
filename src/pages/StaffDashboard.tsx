@@ -1,3 +1,5 @@
+import { motion } from 'framer-motion';
+import CoconutTreeLogo from '@/components/ui/CoconutTreeLogo';
 import { useState, useEffect, useCallback } from 'react';
 import { nanoid } from 'nanoid';
 import { useNavigate, Navigate } from 'react-router-dom';
@@ -188,7 +190,7 @@ export default function StaffDashboard() {
       <header className="border-b bg-card">
         <div className="container mx-auto px-4 py-4 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <Palmtree className="h-8 w-8 text-yellow-500 drop-shadow" />
+            <CoconutTreeLogo size={32} />
             <div>
               <h1 className="text-2xl font-bold text-blue-700">{t('staff_dashboard')}</h1>
               <p className="text-sm text-blue-500">{t('welcome')}, {profile?.full_name}</p>

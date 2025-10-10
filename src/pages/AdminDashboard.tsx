@@ -11,6 +11,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { useToast } from '@/hooks/use-toast';
 import { Palmtree, LogOut, Plus, Pencil, Trash2, Package } from 'lucide-react';
+import CoconutTreeLogo from '@/components/ui/CoconutTreeLogo';
 import gsap from 'gsap';
 import { motion } from 'framer-motion';
 import Papa from 'papaparse';
@@ -90,33 +91,82 @@ export default function AdminDashboard() {
     e.preventDefault();
     setLoading(true);
     try {
+      const { addToMenu, ...rest } = formData;
       const itemData = {
-        ...formData,
+        ...rest,
         cost_per_unit: parseFloat(formData.cost_per_unit),
         quantity: parseInt(formData.quantity),
         threshold: parseInt(formData.threshold),
       };
+      let inventoryId;
       if (editingItem) {
         // Update existing item
-        const { error } = await supabase
+        const { data: updated, error } = await supabase
           .from('inventory')
           .update(itemData)
-          .eq('id', editingItem.id);
-        if (error) throw error;
-  toast.toast({ title: 'Item updated', description: itemData.name });
+          .eq('id', editingItem.id)
+          .select('id')
+          .single();
+        if (error) {
+          toast.toast({ variant: 'destructive', title: 'Inventory Error', description: error.message || JSON.stringify(error) });
+          throw error;
+        }
+        inventoryId = editingItem.id;
+        toast.toast({ title: 'Item updated', description: itemData.name });
       } else {
         // Add new item
-        const { error } = await supabase
+        const { data: inserted, error } = await supabase
           .from('inventory')
-          .insert([itemData]);
-        if (error) throw error;
-  toast.toast({ title: 'Item added', description: itemData.name });
+          .insert([itemData])
+          .select('id')
+          .single();
+        if (error) {
+          toast.toast({ variant: 'destructive', title: 'Inventory Error', description: error.message || JSON.stringify(error) });
+          throw error;
+        }
+        inventoryId = inserted.id;
+        toast.toast({ title: 'Item added', description: itemData.name });
       }
+
+      // Only proceed to menu_items if inventory insert/update succeeded
+      if (inventoryId) {
+        if (addToMenu) {
+          // Upsert menu_items row (create or update)
+          const { data: menuItem, error: menuError } = await supabase
+            .from('menu_items')
+            .upsert([
+              {
+                inventory_id: inventoryId,
+                name: itemData.name,
+                description: itemData.description,
+                category: itemData.category,
+                price: itemData.cost_per_unit, // or use a separate price field if needed
+                is_active: true,
+              }
+            ], { onConflict: 'inventory_id' });
+          if (menuError) {
+            toast.toast({ variant: 'destructive', title: 'Menu Error', description: menuError.message || JSON.stringify(menuError) });
+            throw menuError;
+          }
+        } else {
+          // Remove or deactivate from menu_items
+          const { error: deactivateError } = await supabase
+            .from('menu_items')
+            .update({ is_active: false })
+            .eq('inventory_id', inventoryId);
+          if (deactivateError) {
+            toast.toast({ variant: 'destructive', title: 'Menu Error', description: deactivateError.message || JSON.stringify(deactivateError) });
+            throw deactivateError;
+          }
+        }
+      }
+
       setIsDialogOpen(false);
       resetForm();
       fetchInventory();
     } catch (error: unknown) {
-  toast.toast({ variant: 'destructive', title: 'Error', description: error instanceof Error ? error.message : 'Unknown error' });
+      // Error already handled above, but fallback in case
+      toast.toast({ variant: 'destructive', title: 'Error', description: error instanceof Error ? error.message : JSON.stringify(error) });
     } finally {
       setLoading(false);
     }
@@ -125,19 +175,28 @@ export default function AdminDashboard() {
   // Edit inventory item
   const handleEdit = (item: InventoryItem) => {
     setEditingItem(item);
-    setFormData({
-      name: item.name || '',
-      description: item.description || '',
-      sku: item.sku || '',
-      category: item.category || '',
-      supplier: item.supplier || '',
-      cost_per_unit: item.cost_per_unit.toString(),
-      quantity: item.quantity.toString(),
-      unit: item.unit || '',
-      threshold: item.threshold.toString(),
-      addToMenu: false,
-    });
-    setIsDialogOpen(true);
+    // Check if item is in menu_items and active
+    const checkMenu = async () => {
+      const { data: menuItem } = await supabase
+        .from('menu_items')
+        .select('is_active')
+        .eq('inventory_id', item.id)
+        .single();
+      setFormData({
+        name: item.name || '',
+        description: item.description || '',
+        sku: item.sku || '',
+        category: item.category || '',
+        supplier: item.supplier || '',
+        cost_per_unit: item.cost_per_unit.toString(),
+        quantity: item.quantity.toString(),
+        unit: item.unit || '',
+        threshold: item.threshold.toString(),
+        addToMenu: !!menuItem?.is_active,
+      });
+      setIsDialogOpen(true);
+    };
+    checkMenu();
   };
 
   // Delete inventory item
@@ -184,32 +243,144 @@ export default function AdminDashboard() {
   }
 
   // (Removed duplicate useTranslation hook)
-  // Export type state for discount code log
+  // Export type state for discount code log and inventory
   const [exportType, setExportType] = useState<'csv' | 'pdf'>('csv');
+  const [inventoryExportType, setInventoryExportType] = useState<'csv' | 'pdf'>('csv');
 
   // Export handler for discount code log
   const handleExport = () => {
-    const exportData = discountCodes.map(code => ({
-      Code: code.code,
-      Amount: code.value,
-      Used: code.used ? 'Yes' : 'No',
-      Staff: code.staff_name || '-',
-      CreatedAt: new Date(code.created_at).toLocaleString(),
-    }));
+    const columns = ['Code', 'Amount', 'Used', 'Staff', 'CreatedAt'];
+    const colWidths = [40, 30, 22, 45, 45];
+    const startX = 10;
+    const rowHeight = 10;
+    const headerFontSize = 13;
+    const cellFontSize = 11;
+    const maxCellLength = 18;
+    const exportData = discountCodes.map(code => ([
+      code.code,
+      code.value,
+      code.used ? 'Yes' : 'No',
+      code.staff_name || '-',
+      new Date(code.created_at).toLocaleString(),
+    ]));
     if (exportType === 'csv') {
-      const csv = Papa.unparse(exportData);
+      const csv = Papa.unparse({
+        fields: columns,
+        data: exportData,
+      });
       const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
       saveAs(blob, 'discount_codes.csv');
     } else if (exportType === 'pdf') {
       const doc = new jsPDF();
-      doc.text('Discount Code Log', 10, 10);
-  const y = 20;
-      exportData.forEach((row, i) => {
-        doc.text(Object.values(row).join(' | '), 10, y + i * 8);
+      doc.setFont('courier', 'normal');
+      doc.setFontSize(14);
+      doc.text('Discount Code Log', startX, 12);
+      let y = 24;
+      // Table header
+      doc.setFont('courier', 'bold');
+      doc.setFontSize(headerFontSize);
+      let x = startX;
+      columns.forEach((col, i) => {
+        doc.text(col, x, y, { baseline: 'middle' });
+        x += colWidths[i];
+      });
+      y += rowHeight - 3;
+      doc.setFont('courier', 'normal');
+      doc.setFontSize(cellFontSize);
+      // Draw line under header
+      doc.line(startX, y, startX + colWidths.reduce((a, b) => a + b, 0) - 5, y);
+      y += 5;
+      // Table rows with alternating shading
+      exportData.forEach((row, rowIdx) => {
+        x = startX;
+        // Alternating row background
+        if (rowIdx % 2 === 1) {
+          doc.setFillColor(240, 240, 240);
+          doc.rect(startX, y - rowHeight + 2, colWidths.reduce((a, b) => a + b, 0) - 5, rowHeight, 'F');
+        }
+        row.forEach((cell, i) => {
+          let cellText = String(cell);
+          if (cellText.length > maxCellLength) {
+            cellText = cellText.slice(0, maxCellLength - 3) + '...';
+          }
+          doc.text(cellText, x, y, { baseline: 'middle' });
+          x += colWidths[i];
+        });
+        y += rowHeight;
       });
       doc.save('discount_codes.pdf');
     }
-    // Add more formats if needed
+  };
+
+  // Export handler for inventory
+  const handleInventoryExport = () => {
+    const columns = ['Name', 'Description', 'SKU', 'Category', 'Supplier', 'CostPerUnit', 'Quantity', 'Unit', 'Threshold', 'Waste'];
+    // Wider columns for clarity
+    const colWidths = [38, 50, 25, 32, 32, 32, 25, 25, 32, 25];
+    const startX = 10;
+    const rowHeight = 10;
+    const headerFontSize = 13;
+    const cellFontSize = 11;
+    const maxCellLength = 18;
+    const exportData = inventory.map(item => ([
+      item.name,
+      item.description || '',
+      item.sku || '',
+      item.category || '',
+      item.supplier || '',
+      item.cost_per_unit,
+      item.quantity,
+      item.unit,
+      item.threshold,
+      item.waste,
+    ]));
+    if (inventoryExportType === 'csv') {
+      const csv = Papa.unparse({
+        fields: columns,
+        data: exportData,
+      });
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      saveAs(blob, 'inventory.csv');
+    } else if (inventoryExportType === 'pdf') {
+      const doc = new jsPDF();
+      doc.setFont('courier', 'normal');
+      doc.setFontSize(14);
+      doc.text('Inventory Export', startX, 12);
+      let y = 24;
+      // Table header
+      doc.setFont('courier', 'bold');
+      doc.setFontSize(headerFontSize);
+      let x = startX;
+      columns.forEach((col, i) => {
+        doc.text(col, x, y, { baseline: 'middle' });
+        x += colWidths[i];
+      });
+      y += rowHeight - 3;
+      doc.setFont('courier', 'normal');
+      doc.setFontSize(cellFontSize);
+      // Draw line under header
+      doc.line(startX, y, startX + colWidths.reduce((a, b) => a + b, 0) - 5, y);
+      y += 5;
+      // Table rows with alternating shading
+      exportData.forEach((row, rowIdx) => {
+        x = startX;
+        // Alternating row background
+        if (rowIdx % 2 === 1) {
+          doc.setFillColor(240, 240, 240);
+          doc.rect(startX, y - rowHeight + 2, colWidths.reduce((a, b) => a + b, 0) - 5, rowHeight, 'F');
+        }
+        row.forEach((cell, i) => {
+          let cellText = String(cell);
+          if (cellText.length > maxCellLength) {
+            cellText = cellText.slice(0, maxCellLength - 3) + '...';
+          }
+          doc.text(cellText, x, y, { baseline: 'middle' });
+          x += colWidths[i];
+        });
+        y += rowHeight;
+      });
+      doc.save('inventory.pdf');
+    }
   };
   // Helper to get translated inventory fields
   // Helper to get translated inventory fields, always check Spanish first
@@ -384,7 +555,7 @@ export default function AdminDashboard() {
               transition={{ duration: 1, ease: 'easeOut' }}
               className="flex items-center gap-3"
             >
-              <Palmtree className="h-10 w-10 text-pink-500 drop-shadow-neon" />
+              <CoconutTreeLogo size={40} />
               <div>
                 <motion.h1
                   initial={{ scale: 0.8, textShadow: '0 0 0px #fff' }}
@@ -553,131 +724,143 @@ export default function AdminDashboard() {
                   <CardTitle>{t('Inventory Management')}</CardTitle>
                   <CardDescription>{t('Manage your inventory items')}</CardDescription>
                 </div>
-                <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-                  <DialogTrigger asChild>
-                    <Button onClick={resetForm}>
-                      <Plus className="mr-2 h-4 w-4" />
-                      {t('add_item')}
-                    </Button>
-                  </DialogTrigger>
-                  <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-                    <DialogHeader>
-                      <DialogTitle>{editingItem ? t('Edit Item') : t('Add New Item')}</DialogTitle>
-                      <DialogDescription>
-                        {editingItem ? t('Update item details') : t('Add item description')}
-                      </DialogDescription>
-                    </DialogHeader>
-                    <form onSubmit={handleSubmit} className="space-y-4">
-                      <div className="grid grid-cols-2 gap-4">
-                        <div className="space-y-2">
-                          <Label htmlFor="name">{t('name_label')}</Label>
-                          <Input
-                            id="name"
-                            value={formData.name}
-                            onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                            required
-                          />
-                        </div>
-                        <div className="space-y-2 flex items-center gap-2">
-                          <input
-                            type="checkbox"
-                            id="addToMenu"
-                            checked={formData.addToMenu}
-                            onChange={e => setFormData({ ...formData, addToMenu: e.target.checked })}
-                          />
-                          <Label htmlFor="addToMenu">{t('Add to Menu')}</Label>
-                        </div>
-                        <div className="space-y-2">
-                          <Label htmlFor="sku">{t('SKU')}</Label>
-                          <Input
-                            id="sku"
-                            value={formData.sku}
-                            onChange={(e) => setFormData({ ...formData, sku: e.target.value })}
-                          />
-                        </div>
-                      </div>
-                      <div className="space-y-2">
-                        <Label htmlFor="description">{t('Description')}</Label>
-                        <Input
-                          id="description"
-                          value={formData.description}
-                          onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                        />
-                      </div>
-                      <div className="grid grid-cols-2 gap-4">
-                        <div className="space-y-2">
-                          <Label htmlFor="category">{t('Category')}</Label>
-                          <Input
-                            id="category"
-                            value={formData.category}
-                            onChange={(e) => setFormData({ ...formData, category: e.target.value })}
-                          />
+                <div className="flex gap-2 items-center">
+                  <select
+                    value={inventoryExportType}
+                    onChange={e => setInventoryExportType(e.target.value as 'csv' | 'pdf')}
+                    className="border rounded px-2 py-1 text-sm"
+                    aria-label={t('export_type')}
+                  >
+                    <option value="csv">{t('export_csv')}</option>
+                    <option value="pdf">{t('export_pdf')}</option>
+                  </select>
+                  <Button onClick={handleInventoryExport} variant="outline" size="sm">{t('export')}</Button>
+                  <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+                    <DialogTrigger asChild>
+                      <Button onClick={resetForm}>
+                        <Plus className="mr-2 h-4 w-4" />
+                        {t('add_item')}
+                      </Button>
+                    </DialogTrigger>
+                    <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+                      <DialogHeader>
+                        <DialogTitle>{editingItem ? t('Edit Item') : t('Add New Item')}</DialogTitle>
+                        <DialogDescription>
+                          {editingItem ? t('Update item details') : t('Add item description')}
+                        </DialogDescription>
+                      </DialogHeader>
+                      <form onSubmit={handleSubmit} className="space-y-4">
+                        <div className="grid grid-cols-2 gap-4">
+                          <div className="space-y-2">
+                            <Label htmlFor="name">{t('name_label')}</Label>
+                            <Input
+                              id="name"
+                              value={formData.name}
+                              onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                              required
+                            />
+                          </div>
+                          <div className="space-y-2 flex items-center gap-2">
+                            <input
+                              type="checkbox"
+                              id="addToMenu"
+                              checked={formData.addToMenu}
+                              onChange={e => setFormData({ ...formData, addToMenu: e.target.checked })}
+                            />
+                            <Label htmlFor="addToMenu">{t('Add to Menu')}</Label>
+                          </div>
+                          <div className="space-y-2">
+                            <Label htmlFor="sku">{t('SKU')}</Label>
+                            <Input
+                              id="sku"
+                              value={formData.sku}
+                              onChange={(e) => setFormData({ ...formData, sku: e.target.value })}
+                            />
+                          </div>
                         </div>
                         <div className="space-y-2">
-                          <Label htmlFor="supplier">{t('Supplier')}</Label>
+                          <Label htmlFor="description">{t('Description')}</Label>
                           <Input
-                            id="supplier"
-                            value={formData.supplier}
-                            onChange={(e) => setFormData({ ...formData, supplier: e.target.value })}
+                            id="description"
+                            value={formData.description}
+                            onChange={(e) => setFormData({ ...formData, description: e.target.value })}
                           />
                         </div>
-                      </div>
-                      <div className="grid grid-cols-2 gap-4">
-                        <div className="space-y-2">
-                          <Label htmlFor="cost">{t('cost_label')}</Label>
-                          <Input
-                            id="cost"
-                            type="number"
-                            step="0.01"
-                            value={formData.cost_per_unit}
-                            onChange={(e) => setFormData({ ...formData, cost_per_unit: e.target.value })}
-                            required
-                          />
+                        <div className="grid grid-cols-2 gap-4">
+                          <div className="space-y-2">
+                            <Label htmlFor="category">{t('Category')}</Label>
+                            <Input
+                              id="category"
+                              value={formData.category}
+                              onChange={(e) => setFormData({ ...formData, category: e.target.value })}
+                            />
+                          </div>
+                          <div className="space-y-2">
+                            <Label htmlFor="supplier">{t('Supplier')}</Label>
+                            <Input
+                              id="supplier"
+                              value={formData.supplier}
+                              onChange={(e) => setFormData({ ...formData, supplier: e.target.value })}
+                            />
+                          </div>
                         </div>
-                        <div className="space-y-2">
-                          <Label htmlFor="unit">{t('Unit')}</Label>
-                          <Input
-                            id="unit"
-                            placeholder={t('Unit')}
-                            value={formData.unit}
-                            onChange={(e) => setFormData({ ...formData, unit: e.target.value })}
-                            required
-                          />
+                        <div className="grid grid-cols-2 gap-4">
+                          <div className="space-y-2">
+                            <Label htmlFor="cost">{t('cost_label')}</Label>
+                            <Input
+                              id="cost"
+                              type="number"
+                              step="0.01"
+                              value={formData.cost_per_unit}
+                              onChange={(e) => setFormData({ ...formData, cost_per_unit: e.target.value })}
+                              required
+                            />
+                          </div>
+                          <div className="space-y-2">
+                            <Label htmlFor="unit">{t('Unit')}</Label>
+                            <Input
+                              id="unit"
+                              placeholder={t('Unit')}
+                              value={formData.unit}
+                              onChange={(e) => setFormData({ ...formData, unit: e.target.value })}
+                              required
+                            />
+                          </div>
                         </div>
-                      </div>
-                      <div className="grid grid-cols-2 gap-4">
-                        <div className="space-y-2">
-                          <Label htmlFor="quantity">{t('Quantity')}</Label>
-                          <Input
-                            id="quantity"
-                            type="number"
-                            value={formData.quantity}
-                            onChange={(e) => setFormData({ ...formData, quantity: e.target.value })}
-                            required
-                          />
+                        <div className="grid grid-cols-2 gap-4">
+                          <div className="space-y-2">
+                            <Label htmlFor="quantity">{t('Quantity')}</Label>
+                            <Input
+                              id="quantity"
+                              type="number"
+                              value={formData.quantity}
+                              onChange={(e) => setFormData({ ...formData, quantity: e.target.value })}
+                              required
+                            />
+                          </div>
+                          <div className="space-y-2">
+                            <Label htmlFor="threshold">{t('Threshold')}</Label>
+                            <Input
+                              id="threshold"
+                              type="number"
+                              value={formData.threshold}
+                              onChange={(e) => setFormData({ ...formData, threshold: e.target.value })}
+                              required
+                            />
+                          </div>
                         </div>
-                        <div className="space-y-2">
-                          <Label htmlFor="threshold">{t('Threshold')}</Label>
-                          <Input
-                            id="threshold"
-                            type="number"
-                            value={formData.threshold}
-                            onChange={(e) => setFormData({ ...formData, threshold: e.target.value })}
-                            required
-                          />
+                        <div className="flex gap-2 justify-end">
+                          <Button type="button" variant="outline" onClick={() => setIsDialogOpen(false)}>
+                            {t('cancel')}
+                          </Button>
+                          <Button type="submit">
+                            {editingItem ? t('Update Item') : t('Add Item')}
+                          </Button>
                         </div>
-                      </div>
-                      <div className="flex gap-2 justify-end">
-                        <Button type="button" variant="outline" onClick={() => setIsDialogOpen(false)}>
-                          {t('cancel')}
-                        </Button>
-                        <Button type="submit">
-                          {editingItem ? t('Update Item') : t('Add Item')}
-                        </Button>
-                      </div>
-                    </form>
-                  </DialogContent>
-                </Dialog>
+                      </form>
+                    </DialogContent>
+                  </Dialog>
+                </div>
               </div>
             </CardHeader>
             <CardContent>
