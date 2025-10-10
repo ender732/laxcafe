@@ -16,15 +16,29 @@ export default defineConfig(({ mode }) => ({
     },
   },
     build: {
+      chunkSizeWarningLimit: 400,
       rollupOptions: {
         output: {
           manualChunks(id) {
             if (id.includes('node_modules')) {
-              if (id.includes('react')) return 'vendor-react';
-              if (id.includes('supabase')) return 'vendor-supabase';
-              if (id.includes('i18next')) return 'vendor-i18n';
-              if (id.includes('lucide-react')) return 'vendor-icons';
-              if (id.includes('papaparse') || id.includes('jspdf') || id.includes('file-saver')) return 'vendor-export';
+              if (id.match(/react|react-dom|react-router/)) return 'vendor-react';
+              if (id.match(/supabase|@supabase/)) return 'vendor-supabase';
+              if (id.match(/i18next|react-i18next/)) return 'vendor-i18n';
+              if (id.match(/lucide-react/)) return 'vendor-icons';
+              if (id.match(/gsap/)) return 'vendor-gsap';
+              if (id.match(/papaparse|jspdf|file-saver/)) return 'vendor-export';
+              if (id.match(/@tanstack/)) return 'vendor-query';
+              if (id.match(/@radix-ui/)) return 'vendor-radix';
+              if (id.match(/lodash/)) return 'vendor-lodash';
+              if (id.match(/date-fns/)) return 'vendor-datefns';
+              if (id.match(/shadcn|@headlessui/)) return 'vendor-shadcn';
+              if (id.match(/@emotion|emotion/)) return 'vendor-emotion';
+              if (id.match(/@mui|mui/)) return 'vendor-mui';
+              if (id.match(/zod/)) return 'vendor-zod';
+              if (id.match(/axios/)) return 'vendor-axios';
+              // Catch-all: split any remaining large modules by first folder after node_modules
+              const match = id.match(/node_modules\/([^/]+)\//);
+              if (match) return `vendor-${match[1]}`;
               return 'vendor';
             }
           },

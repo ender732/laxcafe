@@ -108,8 +108,8 @@ export default function StaffDashboard() {
   }, [searchTerm, inventory]);
 
   const handleLogout = async () => {
-    await signOut();
-    navigate('/auth');
+  await signOut();
+  navigate('/');
   };
 
   const lowStockItems = inventory.filter(item => item.quantity <= item.threshold);
@@ -126,11 +126,11 @@ export default function StaffDashboard() {
 
   // Redirect unauthenticated users to /auth
   if (!profile) {
-    return <Navigate to="/auth" replace />;
+  return <Navigate to="/" replace />;
   }
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen bg-gradient-to-br from-yellow-100 via-white to-blue-100">
       <header className="border-b bg-card">
           <div className="container mx-auto px-4 py-2 flex justify-end">
             <select
@@ -172,15 +172,15 @@ export default function StaffDashboard() {
       <header className="border-b bg-card">
         <div className="container mx-auto px-4 py-4 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <Palmtree className="h-8 w-8 text-primary" />
+            <Palmtree className="h-8 w-8 text-yellow-500 drop-shadow" />
             <div>
-              <h1 className="text-2xl font-bold">{t('staff_dashboard')}</h1>
-              <p className="text-sm text-muted-foreground">Welcome, {profile?.full_name}</p>
+              <h1 className="text-2xl font-bold text-blue-700">{t('staff_dashboard')}</h1>
+              <p className="text-sm text-blue-500">{t('welcome')}, {profile?.full_name}</p>
             </div>
           </div>
-          <Button onClick={handleLogout} variant="ghost" size="sm">
-            <LogOut className="mr-2 h-4 w-4" />
-            Logout
+          <Button onClick={handleLogout} variant="ghost" size="sm" className="border-2 border-blue-300 text-blue-700 hover:bg-blue-100">
+            <LogOut className="mr-2 h-4 w-4 text-blue-500" />
+            {t('logout')}
           </Button>
         </div>
       </header>
@@ -188,25 +188,26 @@ export default function StaffDashboard() {
       <main className="container mx-auto px-4 py-8">
         {/* Discount Code Generation Card */}
         <Card className="mb-8">
-          <CardHeader>
-            <CardTitle>Generate Discount Code</CardTitle>
-            <CardDescription>Generate a one-time code for viewers to use at POS</CardDescription>
+          <CardHeader className="bg-blue-50 border-b border-blue-200">
+            <CardTitle className="text-blue-700">{t('generate_discount_code')}</CardTitle>
+            <CardDescription className="text-blue-500">{t('generate_one_time_code')}</CardDescription>
           </CardHeader>
           <CardContent>
             <div className="flex flex-col gap-4 max-w-sm">
               <Input
                 type="number"
-                placeholder="Discount value ($)"
+                placeholder={t('discount_value_placeholder')}
                 value={discountValue}
                 onChange={e => setDiscountValue(e.target.value)}
                 min={0.01}
                 step={0.01}
+                className="border-blue-300 focus:border-blue-500"
               />
-              <Button onClick={handleGenerateCode} disabled={codeLoading || !discountValue}>
-                {codeLoading ? 'Generating...' : 'Generate Code'}
+              <Button onClick={handleGenerateCode} disabled={codeLoading || !discountValue} className="bg-yellow-400 hover:bg-yellow-500 text-blue-900 font-bold border-2 border-yellow-300">
+                {codeLoading ? t('generating') : t('generate_code')}
               </Button>
               {generatedCode && (
-                <div className="text-green-600 font-bold">Code: {generatedCode}</div>
+                <div className="text-green-600 font-bold">{t('code')}: {generatedCode}</div>
               )}
               {codeError && (
                 <div className="text-red-600">{codeError}</div>
@@ -216,55 +217,55 @@ export default function StaffDashboard() {
         </Card>
 
         <div className="grid gap-6 mb-8 md:grid-cols-3">
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Total Items</CardTitle>
-              <Package className="h-4 w-4 text-muted-foreground" />
+          <Card className="bg-white shadow-md border-yellow-200">
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 bg-yellow-50 border-b border-yellow-200">
+              <CardTitle className="text-sm font-medium text-yellow-700">{t('total_items')}</CardTitle>
+              <Package className="h-4 w-4 text-yellow-500" />
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold">{inventory.length}</div>
-              <p className="text-xs text-muted-foreground mt-1">In inventory</p>
+              <div className="text-2xl font-bold text-yellow-700">{inventory.length}</div>
+              <p className="text-xs text-yellow-600 mt-1">{t('in_inventory')}</p>
             </CardContent>
           </Card>
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Low Stock Alerts</CardTitle>
-              <AlertTriangle className="h-4 w-4 text-destructive" />
+          <Card className="bg-white shadow-md border-red-200">
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 bg-red-50 border-b border-red-200">
+              <CardTitle className="text-sm font-medium text-red-700">{t('low_stock_alerts')}</CardTitle>
+              <AlertTriangle className="h-4 w-4 text-red-500" />
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold text-destructive">{lowStockItems.length}</div>
-              <p className="text-xs text-muted-foreground mt-1">Need reordering</p>
+              <div className="text-2xl font-bold text-red-700">{lowStockItems.length}</div>
+              <p className="text-xs text-red-600 mt-1">{t('need_reordering')}</p>
             </CardContent>
           </Card>
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Categories</CardTitle>
-              <Package className="h-4 w-4 text-muted-foreground" />
+          <Card className="bg-white shadow-md border-blue-200">
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 bg-blue-50 border-b border-blue-200">
+              <CardTitle className="text-sm font-medium text-blue-700">{t('categories')}</CardTitle>
+              <Package className="h-4 w-4 text-blue-500" />
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold">
+              <div className="text-2xl font-bold text-blue-700">
                 {new Set(inventory.map(item => item.category).filter(Boolean)).size}
               </div>
-              <p className="text-xs text-muted-foreground mt-1">Different types</p>
+              <p className="text-xs text-blue-600 mt-1">{t('different_types')}</p>
             </CardContent>
           </Card>
         </div>
 
         {lowStockItems.length > 0 && (
-          <Card className="mb-6 border-destructive">
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2 text-destructive">
-                <AlertTriangle className="h-5 w-5" />
-                Low Stock Alerts
+          <Card className="mb-6 border-red-300 bg-red-50 shadow-md">
+            <CardHeader className="bg-red-100 border-b border-red-300">
+              <CardTitle className="flex items-center gap-2 text-red-700">
+                <AlertTriangle className="h-5 w-5 text-red-500" />
+                {t('low_stock_alerts')}
               </CardTitle>
-              <CardDescription>These items need to be reordered soon</CardDescription>
+              <CardDescription className="text-red-600">{t('need_reordered_soon')}</CardDescription>
             </CardHeader>
             <CardContent>
               <div className="space-y-2">
                 {lowStockItems.map(item => (
-                  <div key={item.id} className="flex justify-between items-center p-3 rounded-lg bg-muted">
+                  <div key={item.id} className="flex justify-between items-center p-3 rounded-lg bg-white border border-red-200 shadow-sm">
                     <div>
-                      <p className="font-medium">
+                      <p className="font-medium text-red-700">
                         {getTranslated('name', item.name)}
                         {i18n.getFixedT(language)(`inventory.name.${item.name}`) === `inventory.name.${item.name}` && (
                           <Button variant="link" size="sm" onClick={() => setMissingTranslation({ key: `inventory.name.${item.name}`, field: 'name', value: item.name, lang: language })}>
@@ -272,7 +273,7 @@ export default function StaffDashboard() {
                           </Button>
                         )}
                       </p>
-                      <p className="text-sm text-muted-foreground">
+                      <p className="text-sm text-red-600">
                         {getTranslated('category', item.category)}
                         {item.category && i18n.getFixedT(language)(`inventory.category.${item.category}`) === `inventory.category.${item.category}` && (
                           <Button variant="link" size="sm" onClick={() => setMissingTranslation({ key: `inventory.category.${item.category}`, field: 'category', value: item.category, lang: language })}>
@@ -281,7 +282,7 @@ export default function StaffDashboard() {
                         )}
                       </p>
                       {item.description && (
-                        <p className="text-xs text-muted-foreground">
+                        <p className="text-xs text-red-500">
                           {getTranslated('description', item.description)}
                           {i18n.getFixedT(language)(`inventory.description.${item.description}`) === `inventory.description.${item.description}` && (
                             <Button variant="link" size="sm" onClick={() => setMissingTranslation({ key: `inventory.description.${item.description}`, field: 'description', value: item.description, lang: language })}>
@@ -292,8 +293,8 @@ export default function StaffDashboard() {
                       )}
                     </div>
                     <div className="text-right">
-                      <p className="font-medium text-destructive">{item.quantity} {item.unit}</p>
-                      <p className="text-sm text-muted-foreground">Threshold: {item.threshold}</p>
+                      <p className="font-medium text-red-700">{item.quantity} {item.unit}</p>
+                      <p className="text-sm text-red-500">{t('threshold')}: {item.threshold}</p>
                     </div>
                   </div>
                 ))}
@@ -303,16 +304,16 @@ export default function StaffDashboard() {
         )}
 
         <Card>
-          <CardHeader>
-            <CardTitle>Inventory Overview</CardTitle>
-            <CardDescription>View-only access to inventory levels</CardDescription>
+          <CardHeader className="bg-yellow-50 border-b border-yellow-200">
+            <CardTitle className="text-yellow-700">{t('inventory_overview')}</CardTitle>
+            <CardDescription className="text-yellow-600">{t('view_only_inventory')}</CardDescription>
             <div className="relative mt-4">
-              <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+              <Search className="absolute left-3 top-3 h-4 w-4 text-yellow-400" />
               <Input
-                placeholder="Search inventory..."
+                placeholder={t('search_inventory_placeholder')}
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="pl-10"
+                className="pl-10 border-yellow-300 focus:border-yellow-500"
               />
             </div>
           </CardHeader>
@@ -334,8 +335,8 @@ export default function StaffDashboard() {
                   </TableHeader>
                   <TableBody>
                     {filteredInventory.map((item) => (
-                      <TableRow key={item.id}>
-                        <TableCell className="font-medium">
+                      <TableRow key={item.id} className={item.quantity <= item.threshold ? 'bg-red-50' : 'bg-blue-50'}>
+                        <TableCell className={item.quantity <= item.threshold ? 'font-medium text-red-700' : 'font-medium text-blue-700'}>
                           {getTranslated('name', item.name)}
                           {i18n.getFixedT(language)(`inventory.name.${item.name}`) === `inventory.name.${item.name}` && (
                             <Button variant="link" size="sm" onClick={() => setMissingTranslation({ key: `inventory.name.${item.name}`, field: 'name', value: item.name, lang: language })}>
@@ -343,7 +344,7 @@ export default function StaffDashboard() {
                             </Button>
                           )}
                         </TableCell>
-                        <TableCell>
+                        <TableCell className={item.quantity <= item.threshold ? 'text-red-600' : 'text-blue-600'}>
                           {getTranslated('category', item.category)}
                           {item.category && i18n.getFixedT(language)(`inventory.category.${item.category}`) === `inventory.category.${item.category}` && (
                             <Button variant="link" size="sm" onClick={() => setMissingTranslation({ key: `inventory.category.${item.category}`, field: 'category', value: item.category, lang: language })}>
@@ -352,16 +353,16 @@ export default function StaffDashboard() {
                           )}
                         </TableCell>
                         <TableCell>{item.supplier || '-'}</TableCell>
-                        <TableCell>{item.quantity}</TableCell>
+                        <TableCell className={item.quantity <= item.threshold ? 'text-red-700 font-bold' : 'text-blue-700 font-bold'}>{item.quantity}</TableCell>
                         <TableCell>{item.unit}</TableCell>
                         <TableCell>
                           {item.quantity <= item.threshold ? (
-                            <span className="inline-flex items-center gap-1 text-destructive font-medium">
-                              <AlertTriangle className="h-4 w-4" />
+                            <span className="inline-flex items-center gap-1 text-red-700 font-medium">
+                              <AlertTriangle className="h-4 w-4 text-red-500" />
                               {t('low_stock')}
                             </span>
                           ) : (
-                            <span className="text-accent font-medium">{t('in_stock')}</span>
+                            <span className="text-blue-700 font-medium">{t('in_stock')}</span>
                           )}
                         </TableCell>
                       </TableRow>

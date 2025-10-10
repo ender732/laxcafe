@@ -354,10 +354,10 @@ export default function AdminDashboard() {
     );
   }
   if (!profile) {
-    return <Navigate to="/auth" replace />;
+  return <Navigate to="/" replace />;
   }
   if (profile.role !== 'admin') {
-    return <Navigate to="/auth" replace />;
+  return <Navigate to="/" replace />;
   }
 
   // Modal save handler
@@ -402,7 +402,7 @@ export default function AdminDashboard() {
               <option value="zh">{t('zh')}</option>
               <option value="ht">{t('ht')}</option>
             </select>
-            <Button onClick={async () => { await signOut(); navigate('/auth'); }} variant="ghost" size="sm">
+            <Button onClick={async () => { await signOut(); navigate('/'); }} variant="ghost" size="sm">
               <LogOut className="mr-2 h-4 w-4" />
               {t('logout')}
             </Button>
