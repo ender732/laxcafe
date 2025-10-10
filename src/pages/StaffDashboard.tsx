@@ -139,21 +139,6 @@ export default function StaffDashboard() {
         </div>
       </header>
       <header className="border-b bg-card">
-        <div className="container mx-auto px-4 py-2 flex justify-end">
-          <select
-            value={language}
-            onChange={e => setLanguage(e.target.value)}
-            className="border rounded px-2 py-1 text-sm"
-            aria-label="Select language"
-          >
-            <option value="es-DO">Español Dominicano (default)</option>
-            <option value="en">English</option>
-            <option value="zh">Mandarin 中文</option>
-            <option value="ht">Kreyòl Ayisyen</option>
-          </select>
-        </div>
-      </header>
-      <header className="border-b bg-card">
         <div className="container mx-auto px-4 py-4 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <Palmtree className="h-8 w-8 text-primary" />
