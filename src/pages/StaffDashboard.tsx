@@ -24,8 +24,16 @@ interface InventoryItem {
 }
 
 export default function StaffDashboard() {
+  // Modal save handler for missing translation
+  const handleAdminTranslationSave = () => {
+    if (missingTranslation && adminTranslation.trim()) {
+      i18n.addResource(missingTranslation.lang, 'inventory', `${missingTranslation.field}.${missingTranslation.value}`, adminTranslation.trim());
+      setMissingTranslation(null);
+      setAdminTranslation('');
+    }
+  };
   const { t, i18n } = useTranslation();
-  const [language, setLanguage] = useState('es-DO'); // Dominican Spanish default
+    const [language, setLanguage] = useState(i18n.language || 'es-DO'); // Dominican Spanish default
   // Discount code generation state
   const [discountValue, setDiscountValue] = useState('');
   const [generatedCode, setGeneratedCode] = useState('');
@@ -42,10 +50,10 @@ export default function StaffDashboard() {
       setCodeLoading(false);
       return;
     }
-    // Save code to Supabase
+    // Save code to Supabase with staff UUID
     const { error } = await supabase
       .from('discount_codes')
-      .insert({ code, value, used: false });
+      .insert({ code, value, used: false, created_by: profile?.id });
     if (error) {
       setCodeError('Failed to save code.');
       setCodeLoading(false);
@@ -107,11 +115,12 @@ export default function StaffDashboard() {
   const lowStockItems = inventory.filter(item => item.quantity <= item.threshold);
 
   // Helper to get translated inventory fields
+  const [missingTranslation, setMissingTranslation] = useState<{ key: string, field: string, value: string, lang: string } | null>(null);
+  const [adminTranslation, setAdminTranslation] = useState('');
   const getTranslated = (type: 'name' | 'category' | 'description', value: string | null) => {
     if (!value) return '-';
     const key = `inventory.${type}.${value}`;
-    const translated = t(key);
-    // If translation is missing, t returns the key itself
+    const translated = i18n.getFixedT(language)(key);
     return translated === key ? value : translated;
   };
 
@@ -123,22 +132,42 @@ export default function StaffDashboard() {
   return (
     <div className="min-h-screen bg-background">
       <header className="border-b bg-card">
-        <div className="container mx-auto px-4 py-2 flex justify-end">
-          <select
-            value={language}
-            onChange={e => {
-              setLanguage(e.target.value);
-              i18n.changeLanguage(e.target.value);
-            }}
-            className="border rounded px-2 py-1 text-sm"
-            aria-label="Select language"
-          >
-            <option value="es-DO">Español Dominicano (default)</option>
-            <option value="en">English</option>
-            <option value="zh">Mandarin 中文</option>
-            <option value="ht">Kreyòl Ayisyen</option>
-          </select>
+          <div className="container mx-auto px-4 py-2 flex justify-end">
+            <select
+              value={language}
+              onChange={async e => {
+                const newLang = e.target.value;
+                setLanguage(newLang);
+                i18n.changeLanguage(newLang);
+              }}
+              className="border rounded px-2 py-1 text-sm"
+              aria-label={t('select_language')}
+            >
+              <option value="es-DO">{t('esDO')}</option>
+              <option value="en">{t('en')}</option>
+              <option value="zh">{t('zh')}</option>
+              <option value="ht">{t('ht')}</option>
+            </select>
+          </div>
+      {/* Staff translation prompt modal */}
+      {missingTranslation && (
+        <div className="fixed inset-0 bg-black bg-opacity-40 flex items-center justify-center z-50">
+          <div className="bg-white p-6 rounded shadow-lg w-96">
+            <h2 className="text-lg font-bold mb-2">{t('Missing Translation')}</h2>
+            <p className="mb-2">{t('Missing translation description', { value: missingTranslation.value, field: missingTranslation.field, lang: missingTranslation.lang })}</p>
+            <input
+              className="border p-2 w-full mb-2"
+              value={adminTranslation}
+              onChange={e => setAdminTranslation(e.target.value)}
+              placeholder={t('Enter translation')}
+            />
+            <div className="flex gap-2 justify-end">
+              <button className="px-4 py-2 bg-blue-600 text-white rounded" onClick={handleAdminTranslationSave}>{t('save')}</button>
+              <button className="px-4 py-2 bg-gray-300 rounded" onClick={() => setMissingTranslation(null)}>{t('cancel')}</button>
+            </div>
+          </div>
         </div>
+      )}
       </header>
       <header className="border-b bg-card">
         <div className="container mx-auto px-4 py-4 flex items-center justify-between">
@@ -235,10 +264,31 @@ export default function StaffDashboard() {
                 {lowStockItems.map(item => (
                   <div key={item.id} className="flex justify-between items-center p-3 rounded-lg bg-muted">
                     <div>
-                      <p className="font-medium">{getTranslated('name', item.name)}</p>
-                      <p className="text-sm text-muted-foreground">{getTranslated('category', item.category)}</p>
+                      <p className="font-medium">
+                        {getTranslated('name', item.name)}
+                        {i18n.getFixedT(language)(`inventory.name.${item.name}`) === `inventory.name.${item.name}` && (
+                          <Button variant="link" size="sm" onClick={() => setMissingTranslation({ key: `inventory.name.${item.name}`, field: 'name', value: item.name, lang: language })}>
+                            {t('add_translation')}
+                          </Button>
+                        )}
+                      </p>
+                      <p className="text-sm text-muted-foreground">
+                        {getTranslated('category', item.category)}
+                        {item.category && i18n.getFixedT(language)(`inventory.category.${item.category}`) === `inventory.category.${item.category}` && (
+                          <Button variant="link" size="sm" onClick={() => setMissingTranslation({ key: `inventory.category.${item.category}`, field: 'category', value: item.category, lang: language })}>
+                            {t('add_translation')}
+                          </Button>
+                        )}
+                      </p>
                       {item.description && (
-                        <p className="text-xs text-muted-foreground">{getTranslated('description', item.description)}</p>
+                        <p className="text-xs text-muted-foreground">
+                          {getTranslated('description', item.description)}
+                          {i18n.getFixedT(language)(`inventory.description.${item.description}`) === `inventory.description.${item.description}` && (
+                            <Button variant="link" size="sm" onClick={() => setMissingTranslation({ key: `inventory.description.${item.description}`, field: 'description', value: item.description, lang: language })}>
+                              {t('add_translation')}
+                            </Button>
+                          )}
+                        </p>
                       )}
                     </div>
                     <div className="text-right">
@@ -285,8 +335,22 @@ export default function StaffDashboard() {
                   <TableBody>
                     {filteredInventory.map((item) => (
                       <TableRow key={item.id}>
-                        <TableCell className="font-medium">{getTranslated('name', item.name)}</TableCell>
-                        <TableCell>{getTranslated('category', item.category)}</TableCell>
+                        <TableCell className="font-medium">
+                          {getTranslated('name', item.name)}
+                          {i18n.getFixedT(language)(`inventory.name.${item.name}`) === `inventory.name.${item.name}` && (
+                            <Button variant="link" size="sm" onClick={() => setMissingTranslation({ key: `inventory.name.${item.name}`, field: 'name', value: item.name, lang: language })}>
+                              {t('add_translation')}
+                            </Button>
+                          )}
+                        </TableCell>
+                        <TableCell>
+                          {getTranslated('category', item.category)}
+                          {item.category && i18n.getFixedT(language)(`inventory.category.${item.category}`) === `inventory.category.${item.category}` && (
+                            <Button variant="link" size="sm" onClick={() => setMissingTranslation({ key: `inventory.category.${item.category}`, field: 'category', value: item.category, lang: language })}>
+                              {t('add_translation')}
+                            </Button>
+                          )}
+                        </TableCell>
                         <TableCell>{item.supplier || '-'}</TableCell>
                         <TableCell>{item.quantity}</TableCell>
                         <TableCell>{item.unit}</TableCell>

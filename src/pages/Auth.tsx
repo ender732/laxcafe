@@ -22,7 +22,7 @@ const signupSchema = loginSchema.extend({
 
 export default function Auth() {
   const { t, i18n } = useTranslation();
-  const [language, setLanguage] = useState('es-DO'); // Dominican Spanish default
+  const [language, setLanguage] = useState(i18n.language || 'es-DO'); // Dominican Spanish default
   const [isLoading, setIsLoading] = useState(false);
   const [loginForm, setLoginForm] = useState({ email: '', password: '' });
   const [signupForm, setSignupForm] = useState({ email: '', password: '', fullName: '' });
@@ -141,25 +141,12 @@ export default function Auth() {
             i18n.changeLanguage(e.target.value);
           }}
           className="border rounded px-2 py-1 text-sm"
-          aria-label="Select language"
+          aria-label={t('select_language')}
         >
-          <option value="es-DO">Español Dominicano (default)</option>
-          <option value="en">English</option>
-          <option value="zh">Mandarin 中文</option>
-          <option value="ht">Kreyòl Ayisyen</option>
-        </select>
-      </div>
-      <div className="absolute top-4 right-4">
-        <select
-          value={language}
-          onChange={e => setLanguage(e.target.value)}
-          className="border rounded px-2 py-1 text-sm"
-          aria-label="Select language"
-        >
-          <option value="es-DO">Español Dominicano (default)</option>
-          <option value="en">English</option>
-          <option value="zh">Mandarin 中文</option>
-          <option value="ht">Kreyòl Ayisyen</option>
+          <option value="es-DO">{t('esDO')}</option>
+          <option value="en">{t('en')}</option>
+          <option value="zh">{t('zh')}</option>
+          <option value="ht">{t('ht')}</option>
         </select>
       </div>
       <Card className="w-full max-w-md">
@@ -173,73 +160,75 @@ export default function Auth() {
         <CardContent>
           <Tabs value={activeTab} onValueChange={v => setActiveTab(v as 'login' | 'signup')}>
             <TabsList className="grid w-full grid-cols-2">
-              <TabsTrigger value="login">Login</TabsTrigger>
-              <TabsTrigger value="signup">Sign Up</TabsTrigger>
+              <TabsTrigger value="login">{t('login_tab')}</TabsTrigger>
+              <TabsTrigger value="signup">{t('signup_tab')}</TabsTrigger>
             </TabsList>
             <TabsContent value="login">
               <form onSubmit={handleLogin} className="space-y-4">
                 <div className="space-y-2">
-                  <Label htmlFor="login-email">Email</Label>
+                  <Label htmlFor="login-email">{t('email_label')}</Label>
                   <Input
                     id="login-email"
                     type="email"
-                    placeholder="you@example.com"
+                    placeholder={t('email_placeholder')}
                     value={loginForm.email}
                     onChange={(e) => setLoginForm({ ...loginForm, email: e.target.value })}
                     required
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="login-password">Password</Label>
+                  <Label htmlFor="login-password">{t('password_label')}</Label>
                   <Input
                     id="login-password"
                     type="password"
+                    placeholder={t('password_placeholder')}
                     value={loginForm.password}
                     onChange={(e) => setLoginForm({ ...loginForm, password: e.target.value })}
                     required
                   />
                 </div>
                 <Button type="submit" className="w-full" disabled={isLoading}>
-                  {isLoading ? 'Signing in...' : 'Sign In'}
+                  {isLoading ? t('signing_in') : t('sign_in')}
                 </Button>
               </form>
             </TabsContent>
             <TabsContent value="signup">
               <form onSubmit={handleSignup} className="space-y-4">
                 <div className="space-y-2">
-                  <Label htmlFor="signup-name">Full Name</Label>
+                  <Label htmlFor="signup-name">{t('full_name_label')}</Label>
                   <Input
                     id="signup-name"
                     type="text"
-                    placeholder="John Doe"
+                    placeholder={t('full_name_placeholder')}
                     value={signupForm.fullName}
                     onChange={(e) => setSignupForm({ ...signupForm, fullName: e.target.value })}
                     required
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="signup-email">Email</Label>
+                  <Label htmlFor="signup-email">{t('email_label')}</Label>
                   <Input
                     id="signup-email"
                     type="email"
-                    placeholder="you@example.com"
+                    placeholder={t('email_placeholder')}
                     value={signupForm.email}
                     onChange={(e) => setSignupForm({ ...signupForm, email: e.target.value })}
                     required
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="signup-password">Password</Label>
+                  <Label htmlFor="signup-password">{t('password_label')}</Label>
                   <Input
                     id="signup-password"
                     type="password"
+                    placeholder={t('password_placeholder')}
                     value={signupForm.password}
                     onChange={(e) => setSignupForm({ ...signupForm, password: e.target.value })}
                     required
                   />
                 </div>
                 <Button type="submit" className="w-full" disabled={isLoading}>
-                  {isLoading ? 'Creating account...' : 'Create Account'}
+                  {isLoading ? t('creating_account') : t('create_account')}
                 </Button>
               </form>
             </TabsContent>

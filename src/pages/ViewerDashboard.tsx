@@ -12,6 +12,17 @@ import { Palmtree, ShoppingCart, Trash2, Plus, Minus } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 export default function ViewerDashboard() {
+  // Modal state for missing translation
+  const [missingTranslation, setMissingTranslation] = useState<{ key: string, field: string, value: string, lang: string } | null>(null);
+  const [adminTranslation, setAdminTranslation] = useState('');
+  // Modal save handler for missing translation
+  const handleAdminTranslationSave = () => {
+    if (missingTranslation && adminTranslation.trim()) {
+      i18n.addResource(missingTranslation.lang, 'menu', `${missingTranslation.field}.${missingTranslation.value}`, adminTranslation.trim());
+      setMissingTranslation(null);
+      setAdminTranslation('');
+    }
+  };
   interface MenuItem {
     id: number;
     name: string;
@@ -41,8 +52,12 @@ export default function ViewerDashboard() {
   const getTranslated = (type: 'name' | 'category' | 'description', value: string | null) => {
     if (!value) return '';
     const key = `menu.${type}.${value}`;
-    const translated = t(key);
-    return translated === key ? value : translated;
+    const translated = i18n.getFixedT(language)(key);
+    if (translated === key) {
+      setMissingTranslation({ key, field: type, value: value, lang: language });
+      return value;
+    }
+    return translated;
   };
 
 
@@ -246,20 +261,25 @@ export default function ViewerDashboard() {
               <p className="text-sm text-muted-foreground">{t('pos_subtitle')}</p>
             </div>
           </div>
-          <select
-            value={language}
-            onChange={e => {
-              setLanguage(e.target.value);
-              i18n.changeLanguage(e.target.value);
-            }}
-            className="border rounded px-2 py-1 text-sm"
-            aria-label="Select language"
-          >
-            <option value="es-DO">Español Dominicano (default)</option>
-            <option value="en">English</option>
-            <option value="zh">Mandarin 中文</option>
-            <option value="ht">Kreyòl Ayisyen</option>
-          </select>
+          {/* Viewer translation prompt modal */}
+          {missingTranslation && (
+            <div className="fixed inset-0 bg-black bg-opacity-40 flex items-center justify-center z-50">
+              <div className="bg-white p-6 rounded shadow-lg w-96">
+                <h2 className="text-lg font-bold mb-2">{t('Missing Translation')}</h2>
+                <p className="mb-2">{t('Missing translation description', { value: missingTranslation.value, field: missingTranslation.field, lang: missingTranslation.lang })}</p>
+                <input
+                  className="border p-2 w-full mb-2"
+                  value={adminTranslation}
+                  onChange={e => setAdminTranslation(e.target.value)}
+                  placeholder={t('Enter translation')}
+                />
+                <div className="flex gap-2 justify-end">
+                  <button className="px-4 py-2 bg-blue-600 text-white rounded" onClick={handleAdminTranslationSave}>{t('save')}</button>
+                  <button className="px-4 py-2 bg-gray-300 rounded" onClick={() => setMissingTranslation(null)}>{t('cancel')}</button>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       </header>
 

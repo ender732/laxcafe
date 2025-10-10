@@ -16,6 +16,56 @@ import jsPDF from 'jspdf';
 import { saveAs } from 'file-saver';
 
 export default function AdminDashboard() {
+  // Hooks and constants (industry standard: all at top)
+  const { t, i18n } = useTranslation();
+  const { profile, signOut } = useAuth();
+  const navigate = useNavigate();
+  const toast = useToast();
+  const [language, setLanguage] = useState(i18n.language);
+  const [codePage, setCodePage] = useState(1);
+  const codesPerPage = 10;
+  const [discountCodes, setDiscountCodes] = useState<DiscountCode[]>([]);
+  const [codesLoading, setCodesLoading] = useState(true);
+  const [inventory, setInventory] = useState<InventoryItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [editingItem, setEditingItem] = useState<InventoryItem | null>(null);
+  const [formData, setFormData] = useState({
+    name: '',
+    description: '',
+    sku: '',
+    category: '',
+    supplier: '',
+    cost_per_unit: '',
+    quantity: '',
+    unit: '',
+    threshold: '',
+    addToMenu: false,
+  });
+  const [missingTranslation, setMissingTranslation] = useState<{ key: string, field: string, value: string, lang: string } | null>(null);
+  const [adminTranslation, setAdminTranslation] = useState('');
+
+  // Constants
+  const libreTranslateUrl = 'https://libretranslate.de/translate';
+  const dropdownToLibre = (code: string) => {
+    switch (code) {
+      case 'es-DO': return 'es';
+      case 'en': return 'en';
+      case 'zh': return 'zh';
+      case 'ht': return 'ht';
+      default: return 'es';
+    }
+  };
+  // useEffect for profileForm sync
+  useEffect(() => {
+    if (profile) {
+      setProfileForm({
+        fullName: typeof profile.full_name === 'string' ? profile.full_name : '',
+        email: typeof profile.email === 'string' ? profile.email : '',
+        avatarUrl: typeof profile.avatar_url === 'string' ? profile.avatar_url : '',
+      });
+    }
+  }, [profile]);
   // Reset form for add/edit dialog
   const resetForm = () => {
     setEditingItem(null);
@@ -51,20 +101,20 @@ export default function AdminDashboard() {
           .update(itemData)
           .eq('id', editingItem.id);
         if (error) throw error;
-        toast({ title: 'Item updated', description: itemData.name });
+  toast.toast({ title: 'Item updated', description: itemData.name });
       } else {
         // Add new item
         const { error } = await supabase
           .from('inventory')
           .insert([itemData]);
         if (error) throw error;
-        toast({ title: 'Item added', description: itemData.name });
+  toast.toast({ title: 'Item added', description: itemData.name });
       }
       setIsDialogOpen(false);
       resetForm();
       fetchInventory();
     } catch (error: unknown) {
-      toast({ variant: 'destructive', title: 'Error', description: error instanceof Error ? error.message : 'Unknown error' });
+  toast.toast({ variant: 'destructive', title: 'Error', description: error instanceof Error ? error.message : 'Unknown error' });
     } finally {
       setLoading(false);
     }
@@ -97,10 +147,10 @@ export default function AdminDashboard() {
         .delete()
         .eq('id', id);
       if (error) throw error;
-      toast({ title: 'Item deleted' });
+  toast.toast({ title: 'Item deleted' });
       fetchInventory();
     } catch (error: unknown) {
-      toast({ variant: 'destructive', title: 'Error', description: error instanceof Error ? error.message : 'Unknown error' });
+  toast.toast({ variant: 'destructive', title: 'Error', description: error instanceof Error ? error.message : 'Unknown error' });
     } finally {
       setLoading(false);
     }
@@ -163,34 +213,45 @@ export default function AdminDashboard() {
   // Helper to get translated inventory fields, always check Spanish first
   // Helper to get translated inventory fields (simple fallback)
   const getTranslated = (type: 'name' | 'category' | 'description', value: string | null) => {
-    if (!value) return '-';
+    if (!value) return t('common.na');
     const key = `inventory.${type}.${value}`;
     const translated = i18n.getFixedT(i18n.language)(key);
     return translated !== key ? translated : value;
   };
 
   // Effect to show missing translation prompt after render
-
-  // (Removed misplaced code fragment)
-  const [codePage, setCodePage] = useState(1);
-  const codesPerPage = 10;
-  const { t, i18n } = useTranslation();
-  const [language, setLanguage] = useState('es-DO'); // Dominican Spanish default
-  const { signOut, profile } = useAuth();
-  const navigate = useNavigate();
-  const { toast } = useToast();
-
-  // LibreTranslate API endpoint
-  const libreTranslateUrl = 'https://libretranslate.de/translate';
-
-  // Helper to map dropdown value to LibreTranslate language code
-  const dropdownToLibre = (code: string) => {
-    switch (code) {
-      case 'es-DO': return 'es';
-      case 'en': return 'en';
-      case 'zh': return 'zh';
-      case 'ht': return 'ht';
-      default: return 'es';
+  // Profile modal state and handler (single correct version)
+  const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
+  const [profileForm, setProfileForm] = useState({
+  fullName: typeof profile?.full_name === 'string' ? profile.full_name : '',
+  email: typeof profile?.email === 'string' ? profile.email : '',
+  avatarUrl: typeof profile?.avatar_url === 'string' ? profile.avatar_url : '',
+  });
+  useEffect(() => {
+    if (profile) {
+      setProfileForm({
+        fullName: typeof profile.full_name === 'string' ? profile.full_name : '',
+        email: typeof profile.email === 'string' ? profile.email : '',
+        avatarUrl: typeof profile.avatar_url === 'string' ? profile.avatar_url : '',
+      });
+    }
+  }, [profile]);
+  const handleProfileSave = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    try {
+      const { error } = await supabase
+        .from('profiles')
+        .update({
+          full_name: profileForm.fullName,
+          email: profileForm.email,
+          avatar_url: profileForm.avatarUrl,
+        })
+        .eq('id', profile.id);
+      if (error) throw error;
+      toast.toast({ title: t('Profile updated'), description: t('Your personal information was saved.') });
+      setIsProfileModalOpen(false);
+    } catch (err) {
+      toast.toast({ variant: 'destructive', title: t('Error'), description: err instanceof Error ? err.message : t('Failed to update profile') });
     }
   };
 
@@ -224,18 +285,16 @@ export default function AdminDashboard() {
     }
   };
 
-  // Discount code log state
-  const [discountCodes, setDiscountCodes] = useState<DiscountCode[]>([]);
+  // Discount code log pagination
   const paginatedCodes = discountCodes.slice((codePage - 1) * codesPerPage, codePage * codesPerPage);
-  const [codesLoading, setCodesLoading] = useState(true);
 
+  // Fetch discount codes
   const fetchDiscountCodes = useCallback(async () => {
     setCodesLoading(true);
     const { data, error } = await supabase
       .from('discount_codes')
       .select('id, code, value, used, created_at, created_by, profiles(full_name)')
       .order('created_at', { ascending: false });
-    // Map staff name from profiles (handle array)
     const codesWithStaff = (data || []).map((code: DiscountCode) => ({
       ...code,
       staff_name: Array.isArray(code.profiles) && code.profiles.length > 0 ? code.profiles[0].full_name : null,
@@ -243,31 +302,13 @@ export default function AdminDashboard() {
     setDiscountCodes(codesWithStaff);
     setCodesLoading(false);
   }, []);
-
   useEffect(() => {
     fetchDiscountCodes();
     const interval = setInterval(fetchDiscountCodes, 10000);
     return () => clearInterval(interval);
   }, [fetchDiscountCodes]);
 
-  // Inventory state
-  const [inventory, setInventory] = useState<InventoryItem[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [isDialogOpen, setIsDialogOpen] = useState(false);
-  const [editingItem, setEditingItem] = useState<InventoryItem | null>(null);
-  const [formData, setFormData] = useState({
-    name: '',
-    description: '',
-    sku: '',
-    category: '',
-    supplier: '',
-    cost_per_unit: '',
-    quantity: '',
-    unit: '',
-    threshold: '',
-    addToMenu: false,
-  });
-
+  // Fetch inventory
   const fetchInventory = useCallback(async () => {
     try {
       const { data, error } = await supabase
@@ -277,7 +318,7 @@ export default function AdminDashboard() {
       if (error) throw error;
       setInventory(data || []);
     } catch (error: unknown) {
-      toast({
+      toast.toast({
         variant: 'destructive',
         title: 'Error',
         description: error instanceof Error ? error.message : 'Failed to load inventory',
@@ -286,12 +327,9 @@ export default function AdminDashboard() {
       setLoading(false);
     }
   }, [toast]);
-
   useEffect(() => {
     fetchInventory();
-    const interval = setInterval(() => {
-      fetchInventory();
-    }, 1000);
+    const interval = setInterval(fetchInventory, 1000);
     const subscription = supabase
       .channel('inventory_changes')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'inventory' }, () => {
@@ -303,10 +341,6 @@ export default function AdminDashboard() {
       supabase.removeChannel(subscription);
     };
   }, [fetchInventory]);
-
-  // Modal state
-  const [missingTranslation, setMissingTranslation] = useState<{ key: string, field: string, value: string, lang: string } | null>(null);
-  const [adminTranslation, setAdminTranslation] = useState('');
 
   // Show loading spinner while profile is loading
   if (profile === undefined || loading) {
@@ -341,12 +375,15 @@ export default function AdminDashboard() {
     <>
       <div className="min-h-screen bg-background">
         <header className="border-b bg-card">
+        <Button onClick={() => setIsProfileModalOpen(true)} variant="outline" size="sm" className="mr-2">
+          {t('edit_profile')}
+        </Button>
           <div className="container mx-auto px-4 py-4 flex items-center justify-between">
             <div className="flex items-center gap-3">
               <Palmtree className="h-8 w-8 text-primary" />
               <div>
-                <h1 className="text-2xl font-bold">{t('admin_dashboard')}</h1>
-                <p className="text-sm text-muted-foreground">Welcome, {profile?.full_name}</p>
+                <h1 className="text-2xl font-bold">{t('Administration Dashboard')}</h1>
+                <p className="text-sm text-muted-foreground">{t('La Grande Cafeteria', { name: profile?.full_name })}</p>
               </div>
             </div>
             <select
@@ -358,16 +395,16 @@ export default function AdminDashboard() {
                 i18n.changeLanguage(newLang);
               }}
               className="border rounded px-2 py-1 text-sm"
-              aria-label="Select language"
+              aria-label={t('select_language')}
             >
-              <option value="es-DO">Español Dominicano (default)</option>
-              <option value="en">English</option>
-              <option value="zh">Mandarin 中文</option>
-              <option value="ht">Kreyòl Ayisyen</option>
+              <option value="es-DO">{t('esDO')}</option>
+              <option value="en">{t('en')}</option>
+              <option value="zh">{t('zh')}</option>
+              <option value="ht">{t('ht')}</option>
             </select>
             <Button onClick={async () => { await signOut(); navigate('/auth'); }} variant="ghost" size="sm">
               <LogOut className="mr-2 h-4 w-4" />
-              Logout
+              {t('logout')}
             </Button>
           </div>
         </header>
@@ -376,7 +413,7 @@ export default function AdminDashboard() {
           <div className="grid gap-6 mb-8 md:grid-cols-3">
             <Card>
               <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">Total Items</CardTitle>
+                <CardTitle className="text-sm font-medium">{t('Total Items')}</CardTitle>
                 <Package className="h-4 w-4 text-muted-foreground" />
               </CardHeader>
               <CardContent>
@@ -385,7 +422,7 @@ export default function AdminDashboard() {
             </Card>
             <Card>
               <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">Low Stock Alerts</CardTitle>
+                <CardTitle className="text-sm font-medium">{t('Low Stock Alerts')}</CardTitle>
                 <Package className="h-4 w-4 text-destructive" />
               </CardHeader>
               <CardContent>
@@ -394,7 +431,7 @@ export default function AdminDashboard() {
             </Card>
             <Card>
               <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">Total Value</CardTitle>
+                <CardTitle className="text-sm font-medium">{t('Total Value')}</CardTitle>
                 <Package className="h-4 w-4 text-muted-foreground" />
               </CardHeader>
               <CardContent>
@@ -407,8 +444,8 @@ export default function AdminDashboard() {
           {/* Discount Code Log Card */}
           <Card className="mb-8">
             <CardHeader>
-              <CardTitle>Discount Code Log</CardTitle>
-              <CardDescription>Review all generated discount codes, staff, and amounts</CardDescription>
+              <CardTitle>{t('Discount Code Log')}</CardTitle>
+              <CardDescription>{t('View and manage discount codes')}</CardDescription>
             </CardHeader>
             <CardContent>
               <div className="flex gap-2 mb-4 justify-end">
@@ -416,26 +453,26 @@ export default function AdminDashboard() {
                   value={exportType}
                   onChange={e => setExportType(e.target.value as 'csv' | 'pdf')}
                   className="border rounded px-2 py-1 text-sm"
-                  aria-label="Export file type"
+                  aria-label={t('export_type')}
                 >
-                  <option value="csv">CSV</option>
-                  <option value="pdf">PDF</option>
+                  <option value="csv">{t('export_csv')}</option>
+                  <option value="pdf">{t('export_pdf')}</option>
                 </select>
-                <Button onClick={handleExport} variant="outline" size="sm">Export</Button>
+                <Button onClick={handleExport} variant="outline" size="sm">{t('export')}</Button>
               </div>
               {codesLoading ? (
-                <div className="py-8 text-center">Loading codes...</div>
+                <div className="py-8 text-center">{t('Code Loading...')}</div>
               ) : (
                 <>
                   <div className="overflow-x-auto">
                     <Table>
                       <TableHeader>
                         <TableRow>
-                          <TableHead>Code</TableHead>
-                          <TableHead>Amount</TableHead>
-                          <TableHead>Used</TableHead>
-                          <TableHead>Created By</TableHead>
-                          <TableHead>Created At</TableHead>
+                          <TableHead>{t('code')}</TableHead>
+                          <TableHead>{t('amount')}</TableHead>
+                          <TableHead>{t('used')}</TableHead>
+                          <TableHead>{t('created_by')}</TableHead>
+                          <TableHead>{t('created_at')}</TableHead>
                         </TableRow>
                       </TableHeader>
                       <TableBody>
@@ -443,15 +480,19 @@ export default function AdminDashboard() {
                           <TableRow key={code.id}>
                             <TableCell className="font-bold">{code.code}</TableCell>
                             <TableCell>${code.value.toFixed(2)}</TableCell>
-                            <TableCell>{code.used ? 'Yes' : 'No'}</TableCell>
-                            <TableCell>{code.staff_name || code.created_by || '-'}</TableCell>
+                            <TableCell>{code.used ? t('yes') : t('no')}</TableCell>
+                            <TableCell>{
+                              Array.isArray(code.profiles) && code.profiles.length > 0 && code.profiles[0].full_name
+                                ? code.profiles[0].full_name
+                                : code.created_by || t('unknown_user')
+                            }</TableCell>
                             <TableCell>{new Date(code.created_at).toLocaleString()}</TableCell>
                           </TableRow>
                         ))}
                         {discountCodes.length === 0 && (
                           <TableRow>
                             <TableCell colSpan={5} className="text-center py-8 text-muted-foreground">
-                              No codes found
+                              {t('no_codes')}
                             </TableCell>
                           </TableRow>
                         )}
@@ -465,16 +506,16 @@ export default function AdminDashboard() {
                       disabled={codePage === 1}
                       onClick={() => setCodePage(codePage - 1)}
                     >
-                      Previous
+                      {t('previous')}
                     </Button>
-                    <span>Page {codePage} of {Math.max(1, Math.ceil(discountCodes.length / codesPerPage))}</span>
+                    <span>{t('page_of', { page: codePage, total: Math.max(1, Math.ceil(discountCodes.length / codesPerPage)) })}</span>
                     <Button
                       variant="outline"
                       size="sm"
                       disabled={codePage >= Math.ceil(discountCodes.length / codesPerPage)}
                       onClick={() => setCodePage(codePage + 1)}
                     >
-                      Next
+                      {t('next')}
                     </Button>
                   </div>
                 </>
@@ -486,27 +527,27 @@ export default function AdminDashboard() {
             <CardHeader>
               <div className="flex items-center justify-between">
                 <div>
-                  <CardTitle>Inventory Management</CardTitle>
-                  <CardDescription>Manage your coffee shop inventory</CardDescription>
+                  <CardTitle>{t('Inventory Management')}</CardTitle>
+                  <CardDescription>{t('Manage your inventory items')}</CardDescription>
                 </div>
                 <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
                   <DialogTrigger asChild>
                     <Button onClick={resetForm}>
                       <Plus className="mr-2 h-4 w-4" />
-                      Add Item
+                      {t('add_item')}
                     </Button>
                   </DialogTrigger>
                   <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
                     <DialogHeader>
-                      <DialogTitle>{editingItem ? 'Edit Item' : 'Add New Item'}</DialogTitle>
+                      <DialogTitle>{editingItem ? t('Edit Item') : t('Add New Item')}</DialogTitle>
                       <DialogDescription>
-                        {editingItem ? 'Update inventory item details' : 'Add a new item to your inventory'}
+                        {editingItem ? t('Update item details') : t('Add item description')}
                       </DialogDescription>
                     </DialogHeader>
                     <form onSubmit={handleSubmit} className="space-y-4">
                       <div className="grid grid-cols-2 gap-4">
                         <div className="space-y-2">
-                          <Label htmlFor="name">Name *</Label>
+                          <Label htmlFor="name">{t('name_label')}</Label>
                           <Input
                             id="name"
                             value={formData.name}
@@ -521,10 +562,10 @@ export default function AdminDashboard() {
                             checked={formData.addToMenu}
                             onChange={e => setFormData({ ...formData, addToMenu: e.target.checked })}
                           />
-                          <Label htmlFor="addToMenu">Add to Menu</Label>
+                          <Label htmlFor="addToMenu">{t('Add to Menu')}</Label>
                         </div>
                         <div className="space-y-2">
-                          <Label htmlFor="sku">SKU</Label>
+                          <Label htmlFor="sku">{t('SKU')}</Label>
                           <Input
                             id="sku"
                             value={formData.sku}
@@ -533,7 +574,7 @@ export default function AdminDashboard() {
                         </div>
                       </div>
                       <div className="space-y-2">
-                        <Label htmlFor="description">Description</Label>
+                        <Label htmlFor="description">{t('Description')}</Label>
                         <Input
                           id="description"
                           value={formData.description}
@@ -542,7 +583,7 @@ export default function AdminDashboard() {
                       </div>
                       <div className="grid grid-cols-2 gap-4">
                         <div className="space-y-2">
-                          <Label htmlFor="category">Category</Label>
+                          <Label htmlFor="category">{t('Category')}</Label>
                           <Input
                             id="category"
                             value={formData.category}
@@ -550,7 +591,7 @@ export default function AdminDashboard() {
                           />
                         </div>
                         <div className="space-y-2">
-                          <Label htmlFor="supplier">Supplier</Label>
+                          <Label htmlFor="supplier">{t('Supplier')}</Label>
                           <Input
                             id="supplier"
                             value={formData.supplier}
@@ -560,7 +601,7 @@ export default function AdminDashboard() {
                       </div>
                       <div className="grid grid-cols-2 gap-4">
                         <div className="space-y-2">
-                          <Label htmlFor="cost">Cost per Unit *</Label>
+                          <Label htmlFor="cost">{t('cost_label')}</Label>
                           <Input
                             id="cost"
                             type="number"
@@ -571,10 +612,10 @@ export default function AdminDashboard() {
                           />
                         </div>
                         <div className="space-y-2">
-                          <Label htmlFor="unit">Unit *</Label>
+                          <Label htmlFor="unit">{t('Unit')}</Label>
                           <Input
                             id="unit"
-                            placeholder="kg, g, l, ml, pcs"
+                            placeholder={t('Unit')}
                             value={formData.unit}
                             onChange={(e) => setFormData({ ...formData, unit: e.target.value })}
                             required
@@ -583,7 +624,7 @@ export default function AdminDashboard() {
                       </div>
                       <div className="grid grid-cols-2 gap-4">
                         <div className="space-y-2">
-                          <Label htmlFor="quantity">Quantity *</Label>
+                          <Label htmlFor="quantity">{t('Quantity')}</Label>
                           <Input
                             id="quantity"
                             type="number"
@@ -593,7 +634,7 @@ export default function AdminDashboard() {
                           />
                         </div>
                         <div className="space-y-2">
-                          <Label htmlFor="threshold">Low Stock Threshold *</Label>
+                          <Label htmlFor="threshold">{t('Threshold')}</Label>
                           <Input
                             id="threshold"
                             type="number"
@@ -605,10 +646,10 @@ export default function AdminDashboard() {
                       </div>
                       <div className="flex gap-2 justify-end">
                         <Button type="button" variant="outline" onClick={() => setIsDialogOpen(false)}>
-                          Cancel
+                          {t('cancel')}
                         </Button>
                         <Button type="submit">
-                          {editingItem ? 'Update' : 'Add'} Item
+                          {editingItem ? t('Update Item') : t('Add Item')}
                         </Button>
                       </div>
                     </form>
@@ -618,19 +659,19 @@ export default function AdminDashboard() {
             </CardHeader>
             <CardContent>
               {loading ? (
-                <div className="text-center py-8">Loading...</div>
+                <div className="text-center py-8">{t('loading')}</div>
               ) : (
                 <div className="rounded-md border">
                   <Table>
                     <TableHeader>
                       <TableRow>
-                        <TableHead>Name</TableHead>
-                        <TableHead>Category</TableHead>
-                        <TableHead>Quantity</TableHead>
-                        <TableHead>Unit</TableHead>
-                        <TableHead>Cost</TableHead>
-                        <TableHead>Status</TableHead>
-                        <TableHead className="text-right">Actions</TableHead>
+                        <TableHead>{t('name')}</TableHead>
+                        <TableHead>{t('category')}</TableHead>
+                        <TableHead>{t('quantity')}</TableHead>
+                        <TableHead>{t('unit')}</TableHead>
+                        <TableHead>{t('cost')}</TableHead>
+                        <TableHead>{t('status')}</TableHead>
+                        <TableHead className="text-right">{t('actions')}</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -643,9 +684,9 @@ export default function AdminDashboard() {
                           <TableCell>${item.cost_per_unit.toFixed(2)}</TableCell>
                           <TableCell>
                             {item.quantity <= item.threshold ? (
-                              <span className="text-destructive font-medium">{t('low_stock')}</span>
+                              <span className="text-destructive font-medium">{t('Low Stock')}</span>
                             ) : (
-                              <span className="text-accent">{t('in_stock')}</span>
+                              <span className="text-accent">{t('In Stock')}</span>
                             )}
                           </TableCell>
                           <TableCell className="text-right">
@@ -671,7 +712,7 @@ export default function AdminDashboard() {
                       {inventory.length === 0 && (
                         <TableRow>
                           <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
-                            No inventory items found
+                            {t('no_inventory')}
                           </TableCell>
                         </TableRow>
                       )}
@@ -684,20 +725,60 @@ export default function AdminDashboard() {
         </main>
       </div>
       {/* Admin translation prompt modal */}
+      {/* Profile modal */}
+      {isProfileModalOpen && (
+        <div className="fixed inset-0 bg-black bg-opacity-40 flex items-center justify-center z-50">
+          <div className="bg-white p-6 rounded shadow-lg w-96">
+            <h2 className="text-lg font-bold mb-2">{t('Edit Profile')}</h2>
+            <form onSubmit={handleProfileSave} className="space-y-4">
+              <div>
+                <Label htmlFor="fullName">{t('Full Name')}</Label>
+                <Input
+                  id="fullName"
+                  value={profileForm.fullName}
+                  onChange={e => setProfileForm({ ...profileForm, fullName: e.target.value })}
+                  required
+                />
+              </div>
+              <div>
+                <Label htmlFor="email">{t('Email')}</Label>
+                <Input
+                  id="email"
+                  value={profileForm.email}
+                  onChange={e => setProfileForm({ ...profileForm, email: e.target.value })}
+                  required
+                />
+              </div>
+              <div>
+                <Label htmlFor="avatarUrl">{t('Avatar URL')}</Label>
+                <Input
+                  id="avatarUrl"
+                  value={profileForm.avatarUrl}
+                  onChange={e => setProfileForm({ ...profileForm, avatarUrl: e.target.value })}
+                />
+              </div>
+              <div className="flex gap-2 justify-end">
+                <Button type="button" variant="outline" onClick={() => setIsProfileModalOpen(false)}>{t('cancel')}</Button>
+                <Button type="submit">{t('save')}</Button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
       {missingTranslation && (
         <div className="fixed inset-0 bg-black bg-opacity-40 flex items-center justify-center z-50">
           <div className="bg-white p-6 rounded shadow-lg w-96">
-            <h2 className="text-lg font-bold mb-2">Missing Translation</h2>
-            <p className="mb-2">Please enter translation for <b>{missingTranslation.value}</b> (<i>{missingTranslation.field}</i>) in <b>{missingTranslation.lang}</b>:</p>
+            <h2 className="text-lg font-bold mb-2">{t('Missing Translation')}</h2>
+            <p className="mb-2">{t('Missing translation description', { value: missingTranslation.value, field: missingTranslation.field, lang: missingTranslation.lang })}</p>
             <input
               className="border p-2 w-full mb-2"
               value={adminTranslation}
               onChange={e => setAdminTranslation(e.target.value)}
-              placeholder="Enter translation..."
+              placeholder={t('Enter translation')}
             />
             <div className="flex gap-2 justify-end">
-              <button className="px-4 py-2 bg-blue-600 text-white rounded" onClick={handleAdminTranslationSave}>Save</button>
-              <button className="px-4 py-2 bg-gray-300 rounded" onClick={() => setMissingTranslation(null)}>Cancel</button>
+              <button className="px-4 py-2 bg-blue-600 text-white rounded" onClick={handleAdminTranslationSave}>{t('save')}</button>
+              <button className="px-4 py-2 bg-gray-300 rounded" onClick={() => setMissingTranslation(null)}>{t('cancel')}</button>
             </div>
           </div>
         </div>
