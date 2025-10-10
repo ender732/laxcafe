@@ -17,9 +17,9 @@ import { saveAs } from 'file-saver';
 
 export default function AdminDashboard() {
   // State for missing translation prompt
-  const [missingTranslation, setMissingTranslation] = useState<{ key: string; value: string; type: string } | null>(null);
-  const [newTranslation, setNewTranslation] = useState('');
+  const [showTranslationModal, setShowTranslationModal] = useState(false);
   const [pendingMissing, setPendingMissing] = useState<{ key: string; value: string; type: string }[]>([]);
+  const [translations, setTranslations] = useState<Record<string, string>>({});
 
   interface InventoryItem {
     id: number;
@@ -81,7 +81,8 @@ export default function AdminDashboard() {
     const translated = t(key);
     // If translation is missing and user is admin, add to pendingMissing
     if (translated === key && profile?.role === 'admin') {
-      if (!pendingMissing.some(m => m.key === key)) {
+      // Only add if not already pending and not already translated in translations state
+      if (!pendingMissing.some(m => m.key === key) && !translations[key]) {
         setPendingMissing(prev => [...prev, { key, value, type }]);
       }
     }
@@ -90,11 +91,8 @@ export default function AdminDashboard() {
 
   // Effect to show missing translation prompt after render
   useEffect(() => {
-    if (!missingTranslation && pendingMissing.length > 0) {
-      setMissingTranslation(pendingMissing[0]);
-      setPendingMissing(prev => prev.slice(1));
-    }
-  }, [pendingMissing, missingTranslation]);
+    // No longer auto-open modal; admin can open via notification button
+  }, [pendingMissing]);
 
   // (Removed misplaced code fragment)
   const [codePage, setCodePage] = useState(1);
@@ -201,6 +199,9 @@ export default function AdminDashboard() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    // Immediately close dialog and reset form to avoid UI hang
+    setIsDialogOpen(false);
+    resetForm();
     try {
       const itemData = {
         name: formData.name,
@@ -259,8 +260,6 @@ export default function AdminDashboard() {
         }
         toast({ title: 'Success', description: 'Item added successfully' });
       }
-      setIsDialogOpen(false);
-      resetForm();
       fetchInventory();
     } catch (error: unknown) {
       toast({
@@ -332,6 +331,88 @@ export default function AdminDashboard() {
 
   return (
     <div className="min-h-screen bg-background">
+      {/* Notification button for missing translations */}
+      {profile?.role === 'admin' && pendingMissing.length > 0 && (
+        <div className="fixed top-4 right-6 z-50">
+          <Button
+            variant="outline"
+            size="icon"
+            className="rounded-full shadow-lg bg-primary text-white hover:bg-primary/80 transition"
+            onClick={() => setShowTranslationModal(true)}
+            aria-label="Missing Translations"
+          >
+            <span className="relative flex items-center">
+              <svg width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="lucide lucide-bell"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+              <span className="absolute -top-1 -right-1 bg-destructive text-white rounded-full px-2 text-xs font-bold">{pendingMissing.length}</span>
+            </span>
+          </Button>
+        </div>
+      )}
+      {/* Modal for missing translations (table view) */}
+      {showTranslationModal && (
+        <Dialog open={true} onOpenChange={setShowTranslationModal}>
+          <DialogContent className="max-w-2xl">
+            <DialogHeader>
+              <DialogTitle>Missing Translations</DialogTitle>
+              <DialogDescription>
+                Enter translations for the following inventory/category fields in <b>{i18n.language}</b>.
+              </DialogDescription>
+            </DialogHeader>
+            <form
+              onSubmit={async e => {
+                e.preventDefault();
+                // Save all entered translations and remove from pendingMissing
+                let updatedPending = [...pendingMissing];
+                Object.entries(translations).forEach(([key, value]) => {
+                  if (value.trim()) {
+                    i18n.addResource(i18n.language, 'inventory', key, value.trim());
+                    // Remove from pendingMissing
+                    updatedPending = updatedPending.filter(m => m.key !== key);
+                  }
+                });
+                setPendingMissing(updatedPending);
+                setTranslations({});
+                setShowTranslationModal(false);
+                toast({ title: 'Translations added', description: 'All entered translations have been saved.' });
+              }}
+              className="space-y-4"
+            >
+              <div className="overflow-x-auto">
+                <table className="min-w-full border rounded-md">
+                  <thead>
+                    <tr className="bg-muted">
+                      <th className="px-4 py-2 text-left">Field</th>
+                      <th className="px-4 py-2 text-left">Current Value</th>
+                      <th className="px-4 py-2 text-left">Translation ({i18n.language})</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {pendingMissing.map((item, idx) => (
+                      <tr key={item.key} className="border-b">
+                        <td className="px-4 py-2 font-medium">{item.type}</td>
+                        <td className="px-4 py-2">{item.value}</td>
+                        <td className="px-4 py-2">
+                          <Input
+                            value={translations[item.key] || ''}
+                            onChange={e => setTranslations(t => ({ ...t, [item.key]: e.target.value }))}
+                            placeholder={`Enter translation for ${item.value}`}
+                          />
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <div className="flex gap-2 justify-end mt-4">
+                <Button type="button" variant="outline" onClick={() => setShowTranslationModal(false)}>
+                  Close
+                </Button>
+                <Button type="submit">Save All</Button>
+              </div>
+            </form>
+          </DialogContent>
+        </Dialog>
+      )}
       <header className="border-b bg-card">
         <div className="container mx-auto px-4 py-4 flex items-center justify-between">
           <div className="flex items-center gap-3">
@@ -378,44 +459,6 @@ export default function AdminDashboard() {
       </header>
 
       <main className="container mx-auto px-4 py-8">
-        {/* Modal for missing translation */}
-        {missingTranslation && (
-          <Dialog open={true} onOpenChange={() => setMissingTranslation(null)}>
-            <DialogContent>
-              <DialogHeader>
-                <DialogTitle>Missing Translation</DialogTitle>
-                <DialogDescription>
-                  Enter translation for <b>{missingTranslation.value}</b> ({missingTranslation.type}) in language: <b>{i18n.language}</b>
-                </DialogDescription>
-              </DialogHeader>
-              <form
-                onSubmit={async e => {
-                  e.preventDefault();
-                  // Save translation to i18next (local for now, can be extended to backend)
-                  i18n.addResource(i18n.language, 'inventory', `${missingTranslation.type}.${missingTranslation.value}`, newTranslation);
-                  setMissingTranslation(null);
-                  setNewTranslation('');
-                  toast({ title: 'Translation added', description: `Translation for ${missingTranslation.value} saved.` });
-                }}
-                className="space-y-4"
-              >
-                <Label htmlFor="translation">Translation</Label>
-                <Input
-                  id="translation"
-                  value={newTranslation}
-                  onChange={e => setNewTranslation(e.target.value)}
-                  required
-                />
-                <div className="flex gap-2 justify-end">
-                  <Button type="button" variant="outline" onClick={() => setMissingTranslation(null)}>
-                    Cancel
-                  </Button>
-                  <Button type="submit">Save</Button>
-                </div>
-              </form>
-            </DialogContent>
-          </Dialog>
-        )}
         {/* Dashboard Cards */}
         <div className="grid gap-6 mb-8 md:grid-cols-3">
           <Card>
