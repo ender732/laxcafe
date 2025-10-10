@@ -286,6 +286,23 @@ export default function ViewerDashboard() {
               <p className="text-sm text-muted-foreground">{t('pos_subtitle')}</p>
             </div>
           </div>
+          <div className="flex items-center gap-4">
+            <select
+              value={language}
+              onChange={async e => {
+                const newLang = e.target.value;
+                setLanguage(newLang);
+                i18n.changeLanguage(newLang);
+              }}
+              className="border rounded px-2 py-1 text-sm"
+              aria-label={t('select_language')}
+            >
+              <option value="es-DO">{t('esDO')}</option>
+              <option value="en">{t('en')}</option>
+              <option value="zh">{t('zh')}</option>
+              <option value="ht">{t('ht')}</option>
+            </select>
+          </div>
           {/* Viewer translation prompt modal */}
           {missingTranslation && (
             <div className="fixed inset-0 bg-black bg-opacity-40 flex items-center justify-center z-50">
