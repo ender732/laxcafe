@@ -182,8 +182,54 @@ export default function ViewerDashboard() {
       return;
     }
 
+    // Inventory validation: check all cart items before sale
     setProcessingPayment(true);
-  try {
+    try {
+      // For each cart item, check inventory
+      for (const item of cart) {
+        // Find inventory_id for this menu_item
+        const { data: menuItemData, error: menuItemError } = await supabase
+          .from('menu_items')
+          .select('inventory_id')
+          .eq('id', item.id)
+          .single();
+        if (menuItemError || !menuItemData?.inventory_id) {
+          toast({
+            variant: 'destructive',
+            title: 'Error',
+            description: `Inventory not found for ${item.name}`,
+          });
+          setProcessingPayment(false);
+          return;
+        }
+        // Get current quantity
+        const { data: inventoryData, error: inventoryError } = await supabase
+          .from('inventory')
+          .select('quantity')
+          .eq('id', menuItemData.inventory_id)
+          .single();
+        if (inventoryError || typeof inventoryData?.quantity !== 'number') {
+          toast({
+            variant: 'destructive',
+            title: 'Error',
+            description: `Inventory not found for ${item.name}`,
+          });
+          setProcessingPayment(false);
+          return;
+        }
+        if (inventoryData.quantity < item.quantity) {
+          toast({
+            variant: 'default',
+            className: 'bg-yellow-50 border-yellow-300 text-yellow-900 font-bold flex items-center gap-2',
+            title: `Oops! Not enough ${item.name} 🥥`,
+            description: `We're out of stock for your requested amount. Please try a smaller quantity or another treat!`,
+            duration: 6000,
+          });
+          setProcessingPayment(false);
+          return;
+        }
+      }
+
       const subtotal = calculateSubtotal();
       const discountAmount = discountCodeValid ? parseFloat(discount) || 0 : 0;
       const total = calculateTotal();
@@ -285,7 +331,7 @@ export default function ViewerDashboard() {
   return (
     <>
       {showPalmTreeCelebration && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-40">
+  <div className="fixed inset-0 z-50 flex items-center justify-center bg-yellow-50 bg-opacity-80">
           <motion.div
             initial={{ opacity: 0, scale: 0.7 }}
             animate={{ opacity: 1, scale: 1 }}
@@ -298,7 +344,7 @@ export default function ViewerDashboard() {
           </motion.div>
         </div>
       )}
-      <div className="min-h-screen bg-gradient-to-br from-yellow-100 via-white to-blue-100">
+  <div className="min-h-screen bg-gradient-to-br from-yellow-50 via-white to-sky-100">
         <header className="border-b bg-card">
           <div className="container mx-auto px-4 py-4 flex items-center justify-between">
             <div className="flex items-center gap-3">
@@ -333,6 +379,7 @@ export default function ViewerDashboard() {
                 exit={{ opacity: 0, scale: 0.8 }}
                 transition={{ duration: 0.4, type: 'spring', stiffness: 120 }}
                 className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50"
+                className="fixed inset-0 bg-yellow-50 bg-opacity-80 flex items-center justify-center z-50"
               >
                 <motion.div
                   initial={{ boxShadow: '0 0 0px #fff' }}
