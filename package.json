@@ -47,6 +47,7 @@
     "date-fns": "^3.6.0",
     "embla-carousel-react": "^8.6.0",
     "file-saver": "^2.0.5",
+    "framer-motion": "^12.23.22",
     "gsap": "^3.13.0",
     "i18next": "^25.5.3",
     "input-otp": "^1.4.2",

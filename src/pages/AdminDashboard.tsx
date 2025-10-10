@@ -11,6 +11,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { useToast } from '@/hooks/use-toast';
 import { Palmtree, LogOut, Plus, Pencil, Trash2, Package } from 'lucide-react';
+import gsap from 'gsap';
+import { motion } from 'framer-motion';
 import Papa from 'papaparse';
 import jsPDF from 'jspdf';
 import { saveAs } from 'file-saver';
@@ -373,39 +375,60 @@ export default function AdminDashboard() {
   // Clean return block
   return (
     <>
-      <div className="min-h-screen bg-background">
-        <header className="border-b bg-card">
-        <Button onClick={() => setIsProfileModalOpen(true)} variant="outline" size="sm" className="mr-2">
-          {t('edit_profile')}
-        </Button>
+      <div className="min-h-screen bg-gradient-to-br from-gray-900 via-black to-gray-800">
+        <header className="border-b bg-black shadow-lg">
           <div className="container mx-auto px-4 py-4 flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <Palmtree className="h-8 w-8 text-primary" />
-              <div>
-                <h1 className="text-2xl font-bold">{t('Administration Dashboard')}</h1>
-                <p className="text-sm text-muted-foreground">{t('La Grande Cafeteria', { name: profile?.full_name })}</p>
-              </div>
-            </div>
-            <select
-              value={language}
-              onChange={async e => {
-                const newLang = e.target.value;
-                setLanguage(newLang);
-                await translateAndUpdate(newLang);
-                i18n.changeLanguage(newLang);
-              }}
-              className="border rounded px-2 py-1 text-sm"
-              aria-label={t('select_language')}
+            <motion.div
+              initial={{ opacity: 0, y: -40 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 1, ease: 'easeOut' }}
+              className="flex items-center gap-3"
             >
-              <option value="es-DO">{t('esDO')}</option>
-              <option value="en">{t('en')}</option>
-              <option value="zh">{t('zh')}</option>
-              <option value="ht">{t('ht')}</option>
-            </select>
-            <Button onClick={async () => { await signOut(); navigate('/'); }} variant="ghost" size="sm">
-              <LogOut className="mr-2 h-4 w-4" />
-              {t('logout')}
-            </Button>
+              <Palmtree className="h-10 w-10 text-pink-500 drop-shadow-neon" />
+              <div>
+                <motion.h1
+                  initial={{ scale: 0.8, textShadow: '0 0 0px #fff' }}
+                  animate={{ scale: 1, textShadow: '0 0 16px #00fff7, 0 0 32px #ff00cc' }}
+                  transition={{ duration: 1, type: 'spring', stiffness: 120 }}
+                  className="text-4xl font-extrabold text-pink-400 tracking-widest neon-glow"
+                >
+                  {t('Administration Dashboard')}
+                </motion.h1>
+                <motion.p
+                  initial={{ opacity: 0, x: -20 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ delay: 0.5, duration: 0.7 }}
+                  className="text-lg text-cyan-300 font-mono"
+                >
+                  {t('La Grande Cafeteria', { name: profile?.full_name })}
+                </motion.p>
+              </div>
+            </motion.div>
+            <div className="flex items-center gap-4">
+              <Button onClick={() => setIsProfileModalOpen(true)} variant="outline" size="sm" className="border-pink-400 text-pink-300 neon-glow">
+                {t('edit_profile')}
+              </Button>
+              <select
+                value={language}
+                onChange={async e => {
+                  const newLang = e.target.value;
+                  setLanguage(newLang);
+                  await translateAndUpdate(newLang);
+                  i18n.changeLanguage(newLang);
+                }}
+                className="border rounded px-2 py-1 text-sm bg-gray-900 text-cyan-300 border-cyan-400 neon-glow"
+                aria-label={t('select_language')}
+              >
+                <option value="es-DO">{t('esDO')}</option>
+                <option value="en">{t('en')}</option>
+                <option value="zh">{t('zh')}</option>
+                <option value="ht">{t('ht')}</option>
+              </select>
+              <Button onClick={async () => { await signOut(); navigate('/'); }} variant="ghost" size="sm" className="border-cyan-400 text-cyan-300 neon-glow">
+                <LogOut className="mr-2 h-4 w-4 text-cyan-300" />
+                {t('logout')}
+              </Button>
+            </div>
           </div>
         </header>
         <main className="container mx-auto px-4 py-8">
@@ -724,64 +747,99 @@ export default function AdminDashboard() {
           </Card>
         </main>
       </div>
-      {/* Admin translation prompt modal */}
-      {/* Profile modal */}
+      {/* Animated Profile Modal */}
       {isProfileModalOpen && (
-        <div className="fixed inset-0 bg-black bg-opacity-40 flex items-center justify-center z-50">
-          <div className="bg-white p-6 rounded shadow-lg w-96">
-            <h2 className="text-lg font-bold mb-2">{t('Edit Profile')}</h2>
+        <motion.div
+          initial={{ opacity: 0, scale: 0.8 }}
+          animate={{ opacity: 1, scale: 1 }}
+          exit={{ opacity: 0, scale: 0.8 }}
+          transition={{ duration: 0.4, type: 'spring', stiffness: 120 }}
+          className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50"
+        >
+          <motion.div
+            initial={{ boxShadow: '0 0 0px #fff' }}
+            animate={{ boxShadow: '0 0 24px #00fff7, 0 0 48px #ff00cc' }}
+            transition={{ duration: 0.8 }}
+            className="w-96 rounded-xl p-6 neon-glow"
+            style={{
+              background: 'linear-gradient(135deg, #18181b 60%, #1a0033 100%)',
+              border: '2px solid #00fff7',
+              boxShadow: '0 0 32px #ff00cc, 0 0 16px #00fff7',
+            }}
+          >
+            <h2 className="text-lg font-bold mb-2 text-pink-400 drop-shadow-neon">{t('Edit Profile')}</h2>
             <form onSubmit={handleProfileSave} className="space-y-4">
               <div>
-                <Label htmlFor="fullName">{t('Full Name')}</Label>
+                <Label htmlFor="fullName" className="text-cyan-300">{t('Full Name')}</Label>
                 <Input
                   id="fullName"
                   value={profileForm.fullName}
                   onChange={e => setProfileForm({ ...profileForm, fullName: e.target.value })}
                   required
+                  className="bg-black text-cyan-200 border-cyan-400 neon-glow"
                 />
               </div>
               <div>
-                <Label htmlFor="email">{t('Email')}</Label>
+                <Label htmlFor="email" className="text-cyan-300">{t('Email')}</Label>
                 <Input
                   id="email"
                   value={profileForm.email}
                   onChange={e => setProfileForm({ ...profileForm, email: e.target.value })}
                   required
+                  className="bg-black text-cyan-200 border-cyan-400 neon-glow"
                 />
               </div>
               <div>
-                <Label htmlFor="avatarUrl">{t('Avatar URL')}</Label>
+                <Label htmlFor="avatarUrl" className="text-cyan-300">{t('Avatar URL')}</Label>
                 <Input
                   id="avatarUrl"
                   value={profileForm.avatarUrl}
                   onChange={e => setProfileForm({ ...profileForm, avatarUrl: e.target.value })}
+                  className="bg-black text-cyan-200 border-cyan-400 neon-glow"
                 />
               </div>
-              <div className="flex gap-2 justify-end">
-                <Button type="button" variant="outline" onClick={() => setIsProfileModalOpen(false)}>{t('cancel')}</Button>
-                <Button type="submit">{t('save')}</Button>
+              <div className="flex gap-2 justify-end mt-4">
+                <Button type="button" variant="outline" onClick={() => setIsProfileModalOpen(false)} className="border-pink-400 text-pink-300 neon-glow">{t('cancel')}</Button>
+                <Button type="submit" className="border-cyan-400 text-cyan-300 neon-glow">{t('save')}</Button>
               </div>
             </form>
-          </div>
-        </div>
+          </motion.div>
+        </motion.div>
       )}
+      {/* Animated Missing Translation Modal */}
       {missingTranslation && (
-        <div className="fixed inset-0 bg-black bg-opacity-40 flex items-center justify-center z-50">
-          <div className="bg-white p-6 rounded shadow-lg w-96">
-            <h2 className="text-lg font-bold mb-2">{t('Missing Translation')}</h2>
-            <p className="mb-2">{t('Missing translation description', { value: missingTranslation.value, field: missingTranslation.field, lang: missingTranslation.lang })}</p>
+        <motion.div
+          initial={{ opacity: 0, scale: 0.8 }}
+          animate={{ opacity: 1, scale: 1 }}
+          exit={{ opacity: 0, scale: 0.8 }}
+          transition={{ duration: 0.4, type: 'spring', stiffness: 120 }}
+          className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50"
+        >
+          <motion.div
+            initial={{ boxShadow: '0 0 0px #fff' }}
+            animate={{ boxShadow: '0 0 24px #00fff7, 0 0 48px #ff00cc' }}
+            transition={{ duration: 0.8 }}
+            className="w-96 rounded-xl p-6 neon-glow"
+            style={{
+              background: 'linear-gradient(135deg, #18181b 60%, #1a0033 100%)',
+              border: '2px solid #ff00cc',
+              boxShadow: '0 0 32px #ff00cc, 0 0 16px #00fff7',
+            }}
+          >
+            <h2 className="text-lg font-bold mb-2 text-pink-400 drop-shadow-neon">{t('Missing Translation')}</h2>
+            <p className="mb-2 text-cyan-200">{t('Missing translation description', { value: missingTranslation.value, field: missingTranslation.field, lang: missingTranslation.lang })}</p>
             <input
-              className="border p-2 w-full mb-2"
+              className="border p-2 w-full mb-2 bg-black text-cyan-200 border-cyan-400 neon-glow"
               value={adminTranslation}
               onChange={e => setAdminTranslation(e.target.value)}
               placeholder={t('Enter translation')}
             />
-            <div className="flex gap-2 justify-end">
-              <button className="px-4 py-2 bg-blue-600 text-white rounded" onClick={handleAdminTranslationSave}>{t('save')}</button>
-              <button className="px-4 py-2 bg-gray-300 rounded" onClick={() => setMissingTranslation(null)}>{t('cancel')}</button>
+            <div className="flex gap-2 justify-end mt-4">
+              <button className="px-4 py-2 bg-pink-600 text-white rounded neon-glow" onClick={handleAdminTranslationSave}>{t('save')}</button>
+              <button className="px-4 py-2 bg-gray-800 text-cyan-200 rounded neon-glow" onClick={() => setMissingTranslation(null)}>{t('cancel')}</button>
             </div>
-          </div>
-        </div>
+          </motion.div>
+        </motion.div>
       )}
     </>
   );
