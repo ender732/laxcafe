@@ -16,10 +16,95 @@ import jsPDF from 'jspdf';
 import { saveAs } from 'file-saver';
 
 export default function AdminDashboard() {
-  // State for missing translation prompt
-  const [showTranslationModal, setShowTranslationModal] = useState(false);
-  const [pendingMissing, setPendingMissing] = useState<{ key: string; value: string; type: string }[]>([]);
-  const [translations, setTranslations] = useState<Record<string, string>>({});
+  // Reset form for add/edit dialog
+  const resetForm = () => {
+    setEditingItem(null);
+    setFormData({
+      name: '',
+      description: '',
+      sku: '',
+      category: '',
+      supplier: '',
+      cost_per_unit: '',
+      quantity: '',
+      unit: '',
+      threshold: '',
+      addToMenu: false,
+    });
+  };
+
+  // Handle add/edit submit
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+    try {
+      const itemData = {
+        ...formData,
+        cost_per_unit: parseFloat(formData.cost_per_unit),
+        quantity: parseInt(formData.quantity),
+        threshold: parseInt(formData.threshold),
+      };
+      if (editingItem) {
+        // Update existing item
+        const { error } = await supabase
+          .from('inventory')
+          .update(itemData)
+          .eq('id', editingItem.id);
+        if (error) throw error;
+        toast({ title: 'Item updated', description: itemData.name });
+      } else {
+        // Add new item
+        const { error } = await supabase
+          .from('inventory')
+          .insert([itemData]);
+        if (error) throw error;
+        toast({ title: 'Item added', description: itemData.name });
+      }
+      setIsDialogOpen(false);
+      resetForm();
+      fetchInventory();
+    } catch (error: unknown) {
+      toast({ variant: 'destructive', title: 'Error', description: error instanceof Error ? error.message : 'Unknown error' });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Edit inventory item
+  const handleEdit = (item: InventoryItem) => {
+    setEditingItem(item);
+    setFormData({
+      name: item.name || '',
+      description: item.description || '',
+      sku: item.sku || '',
+      category: item.category || '',
+      supplier: item.supplier || '',
+      cost_per_unit: item.cost_per_unit.toString(),
+      quantity: item.quantity.toString(),
+      unit: item.unit || '',
+      threshold: item.threshold.toString(),
+      addToMenu: false,
+    });
+    setIsDialogOpen(true);
+  };
+
+  // Delete inventory item
+  const handleDelete = async (id: number) => {
+    setLoading(true);
+    try {
+      const { error } = await supabase
+        .from('inventory')
+        .delete()
+        .eq('id', id);
+      if (error) throw error;
+      toast({ title: 'Item deleted' });
+      fetchInventory();
+    } catch (error: unknown) {
+      toast({ variant: 'destructive', title: 'Error', description: error instanceof Error ? error.message : 'Unknown error' });
+    } finally {
+      setLoading(false);
+    }
+  };
 
   interface InventoryItem {
     id: number;
@@ -75,24 +160,16 @@ export default function AdminDashboard() {
     // Add more formats if needed
   };
   // Helper to get translated inventory fields
+  // Helper to get translated inventory fields, always check Spanish first
+  // Helper to get translated inventory fields (simple fallback)
   const getTranslated = (type: 'name' | 'category' | 'description', value: string | null) => {
     if (!value) return '-';
     const key = `inventory.${type}.${value}`;
-    const translated = t(key);
-    // If translation is missing and user is admin, add to pendingMissing
-    if (translated === key && profile?.role === 'admin') {
-      // Only add if not already pending and not already translated in translations state
-      if (!pendingMissing.some(m => m.key === key) && !translations[key]) {
-        setPendingMissing(prev => [...prev, { key, value, type }]);
-      }
-    }
-    return translated === key ? value : translated;
+    const translated = i18n.getFixedT(i18n.language)(key);
+    return translated !== key ? translated : value;
   };
 
   // Effect to show missing translation prompt after render
-  useEffect(() => {
-    // No longer auto-open modal; admin can open via notification button
-  }, [pendingMissing]);
 
   // (Removed misplaced code fragment)
   const [codePage, setCodePage] = useState(1);
@@ -102,6 +179,50 @@ export default function AdminDashboard() {
   const { signOut, profile } = useAuth();
   const navigate = useNavigate();
   const { toast } = useToast();
+
+  // LibreTranslate API endpoint
+  const libreTranslateUrl = 'https://libretranslate.de/translate';
+
+  // Helper to map dropdown value to LibreTranslate language code
+  const dropdownToLibre = (code: string) => {
+    switch (code) {
+      case 'es-DO': return 'es';
+      case 'en': return 'en';
+      case 'zh': return 'zh';
+      case 'ht': return 'ht';
+      default: return 'es';
+    }
+  };
+
+  // Translate and update i18n resources for inventory fields
+  const translateAndUpdate = async (lang: string) => {
+    const target = dropdownToLibre(lang);
+    for (const item of inventory) {
+      for (const field of ['name', 'description', 'category']) {
+        const value = item[field as keyof typeof item];
+        if (typeof value === 'string' && value.trim()) {
+          const key = `inventory.${field}.${value}`;
+          // Only translate if not already present
+          const existing = i18n.getFixedT(lang)(key);
+          if (existing === key) {
+            try {
+              const res = await fetch(libreTranslateUrl, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ q: value, source: 'es', target, format: 'text' })
+              });
+              const data = await res.json();
+              if (data.translatedText) {
+                i18n.addResource(lang, 'inventory', `${field}.${value}`, data.translatedText);
+              }
+            } catch (err) {
+              // Ignore translation errors
+            }
+          }
+        }
+      }
+    }
+  };
 
   // Discount code log state
   const [discountCodes, setDiscountCodes] = useState<DiscountCode[]>([]);
@@ -183,7 +304,12 @@ export default function AdminDashboard() {
     };
   }, [fetchInventory]);
 
-  if (!profile) {
+  // Modal state
+  const [missingTranslation, setMissingTranslation] = useState<{ key: string, field: string, value: string, lang: string } | null>(null);
+  const [adminTranslation, setAdminTranslation] = useState('');
+
+  // Show loading spinner while profile is loading
+  if (profile === undefined || loading) {
     return (
       <div className="flex min-h-screen items-center justify-center">
         <div className="text-center">
@@ -193,587 +319,389 @@ export default function AdminDashboard() {
       </div>
     );
   }
+  if (!profile) {
+    return <Navigate to="/auth" replace />;
+  }
   if (profile.role !== 'admin') {
-    return <Navigate to="/" replace />;
+    return <Navigate to="/auth" replace />;
   }
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    // Immediately close dialog and reset form to avoid UI hang
-    setIsDialogOpen(false);
-    resetForm();
-    try {
-      const itemData = {
-        name: formData.name,
-        description: formData.description || null,
-        sku: formData.sku || null,
-        category: formData.category || null,
-        supplier: formData.supplier || null,
-        cost_per_unit: parseFloat(formData.cost_per_unit),
-        quantity: parseInt(formData.quantity),
-        unit: formData.unit,
-        threshold: parseInt(formData.threshold),
-        updated_at: new Date().toISOString(),
-      };
-      let newItemId;
-      if (editingItem) {
-        const { error } = await supabase
-          .from('inventory')
-          .update(itemData)
-          .eq('id', editingItem.id);
-        if (error) throw error;
-        newItemId = editingItem.id;
-        if (formData.addToMenu) {
-          const menuItemData = {
-            name: formData.name,
-            description: formData.description,
-            category: formData.category,
-            price: parseFloat(formData.cost_per_unit),
-            is_active: true,
-            inventory_id: newItemId,
-          };
-          await supabase
-            .from('menu_items')
-            .upsert([menuItemData], { onConflict: 'inventory_id' });
-        }
-        toast({ title: 'Success', description: 'Item updated successfully' });
-      } else {
-        const { error, data } = await supabase
-          .from('inventory')
-          .insert(itemData)
-          .select()
-          .single();
-        if (error) throw error;
-        newItemId = data.id;
-        if (formData.addToMenu) {
-          const menuItemData = {
-            name: formData.name,
-            description: formData.description,
-            category: formData.category,
-            price: parseFloat(formData.cost_per_unit),
-            is_active: true,
-            inventory_id: newItemId,
-          };
-          await supabase
-            .from('menu_items')
-            .insert(menuItemData);
-        }
-        toast({ title: 'Success', description: 'Item added successfully' });
-      }
-      fetchInventory();
-    } catch (error: unknown) {
-      toast({
-        variant: 'destructive',
-        title: 'Error',
-        description: error instanceof Error ? error.message : 'An error occurred',
-      });
+  // Modal save handler
+  const handleAdminTranslationSave = () => {
+    if (missingTranslation && adminTranslation.trim()) {
+      i18n.addResource(missingTranslation.lang, 'inventory', `${missingTranslation.field}.${missingTranslation.value}`, adminTranslation.trim());
+      setMissingTranslation(null);
+      setAdminTranslation('');
+      translateAndUpdate(missingTranslation.lang);
     }
   };
 
-  const handleDelete = async (id: number) => {
-    if (!confirm('Are you sure you want to delete this item?')) return;
-    try {
-      const { error } = await supabase
-        .from('inventory')
-        .delete()
-        .eq('id', id);
-      if (error) throw error;
-      toast({ title: 'Success', description: 'Item deleted successfully' });
-      fetchInventory();
-    } catch (error: unknown) {
-      toast({
-        variant: 'destructive',
-        title: 'Error',
-        description: error instanceof Error ? error.message : 'An error occurred',
-      });
-    }
-  };
-
-  const handleEdit = (item: InventoryItem) => {
-    setEditingItem(item);
-    setFormData({
-      name: item.name,
-      description: item.description || '',
-      sku: item.sku || '',
-      category: item.category || '',
-      supplier: item.supplier || '',
-      cost_per_unit: item.cost_per_unit.toString(),
-      quantity: item.quantity.toString(),
-      unit: item.unit,
-      threshold: item.threshold.toString(),
-      addToMenu: false,
-    });
-    setIsDialogOpen(true);
-  };
-
-  const resetForm = () => {
-    setEditingItem(null);
-    setFormData({
-      name: '',
-      description: '',
-      sku: '',
-      category: '',
-      supplier: '',
-      cost_per_unit: '',
-      quantity: '',
-      unit: '',
-      threshold: '',
-      addToMenu: false,
-    });
-  };
-
-  const handleLogout = async () => {
-    await signOut();
-    navigate('/auth');
-  };
-
-  const lowStockItems = inventory.filter(item => item.quantity <= item.threshold);
-
+  // Clean return block
   return (
-    <div className="min-h-screen bg-background">
-      {/* Notification button for missing translations */}
-      {profile?.role === 'admin' && pendingMissing.length > 0 && (
-        <div className="fixed top-4 right-6 z-50">
-          <Button
-            variant="outline"
-            size="icon"
-            className="rounded-full shadow-lg bg-primary text-white hover:bg-primary/80 transition"
-            onClick={() => setShowTranslationModal(true)}
-            aria-label="Missing Translations"
-          >
-            <span className="relative flex items-center">
-              <svg width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="lucide lucide-bell"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
-              <span className="absolute -top-1 -right-1 bg-destructive text-white rounded-full px-2 text-xs font-bold">{pendingMissing.length}</span>
-            </span>
-          </Button>
-        </div>
-      )}
-      {/* Modal for missing translations (table view) */}
-      {showTranslationModal && (
-        <Dialog open={true} onOpenChange={setShowTranslationModal}>
-          <DialogContent className="max-w-2xl">
-            <DialogHeader>
-              <DialogTitle>Missing Translations</DialogTitle>
-              <DialogDescription>
-                Enter translations for the following inventory/category fields in <b>{i18n.language}</b>.
-              </DialogDescription>
-            </DialogHeader>
-            <form
-              onSubmit={async e => {
-                e.preventDefault();
-                // Save all entered translations and remove from pendingMissing
-                let updatedPending = [...pendingMissing];
-                Object.entries(translations).forEach(([key, value]) => {
-                  if (value.trim()) {
-                    i18n.addResource(i18n.language, 'inventory', key, value.trim());
-                    // Remove from pendingMissing
-                    updatedPending = updatedPending.filter(m => m.key !== key);
-                  }
-                });
-                setPendingMissing(updatedPending);
-                setTranslations({});
-                setShowTranslationModal(false);
-                toast({ title: 'Translations added', description: 'All entered translations have been saved.' });
+    <>
+      <div className="min-h-screen bg-background">
+        <header className="border-b bg-card">
+          <div className="container mx-auto px-4 py-4 flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <Palmtree className="h-8 w-8 text-primary" />
+              <div>
+                <h1 className="text-2xl font-bold">{t('admin_dashboard')}</h1>
+                <p className="text-sm text-muted-foreground">Welcome, {profile?.full_name}</p>
+              </div>
+            </div>
+            <select
+              value={language}
+              onChange={async e => {
+                const newLang = e.target.value;
+                setLanguage(newLang);
+                await translateAndUpdate(newLang);
+                i18n.changeLanguage(newLang);
               }}
-              className="space-y-4"
+              className="border rounded px-2 py-1 text-sm"
+              aria-label="Select language"
             >
-              <div className="overflow-x-auto">
-                <table className="min-w-full border rounded-md">
-                  <thead>
-                    <tr className="bg-muted">
-                      <th className="px-4 py-2 text-left">Field</th>
-                      <th className="px-4 py-2 text-left">Current Value</th>
-                      <th className="px-4 py-2 text-left">Translation ({i18n.language})</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {pendingMissing.map((item, idx) => (
-                      <tr key={item.key} className="border-b">
-                        <td className="px-4 py-2 font-medium">{item.type}</td>
-                        <td className="px-4 py-2">{item.value}</td>
-                        <td className="px-4 py-2">
+              <option value="es-DO">Español Dominicano (default)</option>
+              <option value="en">English</option>
+              <option value="zh">Mandarin 中文</option>
+              <option value="ht">Kreyòl Ayisyen</option>
+            </select>
+            <Button onClick={async () => { await signOut(); navigate('/auth'); }} variant="ghost" size="sm">
+              <LogOut className="mr-2 h-4 w-4" />
+              Logout
+            </Button>
+          </div>
+        </header>
+        <main className="container mx-auto px-4 py-8">
+          {/* Dashboard Cards */}
+          <div className="grid gap-6 mb-8 md:grid-cols-3">
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-sm font-medium">Total Items</CardTitle>
+                <Package className="h-4 w-4 text-muted-foreground" />
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold">{inventory.length}</div>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-sm font-medium">Low Stock Alerts</CardTitle>
+                <Package className="h-4 w-4 text-destructive" />
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold text-destructive">{inventory.filter(item => item.quantity <= item.threshold).length}</div>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-sm font-medium">Total Value</CardTitle>
+                <Package className="h-4 w-4 text-muted-foreground" />
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold">
+                  ${inventory.reduce((sum, item) => sum + (item.cost_per_unit * item.quantity), 0).toFixed(2)}
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+          {/* Discount Code Log Card */}
+          <Card className="mb-8">
+            <CardHeader>
+              <CardTitle>Discount Code Log</CardTitle>
+              <CardDescription>Review all generated discount codes, staff, and amounts</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="flex gap-2 mb-4 justify-end">
+                <select
+                  value={exportType}
+                  onChange={e => setExportType(e.target.value as 'csv' | 'pdf')}
+                  className="border rounded px-2 py-1 text-sm"
+                  aria-label="Export file type"
+                >
+                  <option value="csv">CSV</option>
+                  <option value="pdf">PDF</option>
+                </select>
+                <Button onClick={handleExport} variant="outline" size="sm">Export</Button>
+              </div>
+              {codesLoading ? (
+                <div className="py-8 text-center">Loading codes...</div>
+              ) : (
+                <>
+                  <div className="overflow-x-auto">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>Code</TableHead>
+                          <TableHead>Amount</TableHead>
+                          <TableHead>Used</TableHead>
+                          <TableHead>Created By</TableHead>
+                          <TableHead>Created At</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {paginatedCodes.map(code => (
+                          <TableRow key={code.id}>
+                            <TableCell className="font-bold">{code.code}</TableCell>
+                            <TableCell>${code.value.toFixed(2)}</TableCell>
+                            <TableCell>{code.used ? 'Yes' : 'No'}</TableCell>
+                            <TableCell>{code.staff_name || code.created_by || '-'}</TableCell>
+                            <TableCell>{new Date(code.created_at).toLocaleString()}</TableCell>
+                          </TableRow>
+                        ))}
+                        {discountCodes.length === 0 && (
+                          <TableRow>
+                            <TableCell colSpan={5} className="text-center py-8 text-muted-foreground">
+                              No codes found
+                            </TableCell>
+                          </TableRow>
+                        )}
+                      </TableBody>
+                    </Table>
+                  </div>
+                  <div className="flex justify-between items-center mt-4">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={codePage === 1}
+                      onClick={() => setCodePage(codePage - 1)}
+                    >
+                      Previous
+                    </Button>
+                    <span>Page {codePage} of {Math.max(1, Math.ceil(discountCodes.length / codesPerPage))}</span>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={codePage >= Math.ceil(discountCodes.length / codesPerPage)}
+                      onClick={() => setCodePage(codePage + 1)}
+                    >
+                      Next
+                    </Button>
+                  </div>
+                </>
+              )}
+            </CardContent>
+          </Card>
+          {/* Inventory Management Card */}
+          <Card>
+            <CardHeader>
+              <div className="flex items-center justify-between">
+                <div>
+                  <CardTitle>Inventory Management</CardTitle>
+                  <CardDescription>Manage your coffee shop inventory</CardDescription>
+                </div>
+                <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+                  <DialogTrigger asChild>
+                    <Button onClick={resetForm}>
+                      <Plus className="mr-2 h-4 w-4" />
+                      Add Item
+                    </Button>
+                  </DialogTrigger>
+                  <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+                    <DialogHeader>
+                      <DialogTitle>{editingItem ? 'Edit Item' : 'Add New Item'}</DialogTitle>
+                      <DialogDescription>
+                        {editingItem ? 'Update inventory item details' : 'Add a new item to your inventory'}
+                      </DialogDescription>
+                    </DialogHeader>
+                    <form onSubmit={handleSubmit} className="space-y-4">
+                      <div className="grid grid-cols-2 gap-4">
+                        <div className="space-y-2">
+                          <Label htmlFor="name">Name *</Label>
                           <Input
-                            value={translations[item.key] || ''}
-                            onChange={e => setTranslations(t => ({ ...t, [item.key]: e.target.value }))}
-                            placeholder={`Enter translation for ${item.value}`}
+                            id="name"
+                            value={formData.name}
+                            onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                            required
                           />
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+                        </div>
+                        <div className="space-y-2 flex items-center gap-2">
+                          <input
+                            type="checkbox"
+                            id="addToMenu"
+                            checked={formData.addToMenu}
+                            onChange={e => setFormData({ ...formData, addToMenu: e.target.checked })}
+                          />
+                          <Label htmlFor="addToMenu">Add to Menu</Label>
+                        </div>
+                        <div className="space-y-2">
+                          <Label htmlFor="sku">SKU</Label>
+                          <Input
+                            id="sku"
+                            value={formData.sku}
+                            onChange={(e) => setFormData({ ...formData, sku: e.target.value })}
+                          />
+                        </div>
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="description">Description</Label>
+                        <Input
+                          id="description"
+                          value={formData.description}
+                          onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                        />
+                      </div>
+                      <div className="grid grid-cols-2 gap-4">
+                        <div className="space-y-2">
+                          <Label htmlFor="category">Category</Label>
+                          <Input
+                            id="category"
+                            value={formData.category}
+                            onChange={(e) => setFormData({ ...formData, category: e.target.value })}
+                          />
+                        </div>
+                        <div className="space-y-2">
+                          <Label htmlFor="supplier">Supplier</Label>
+                          <Input
+                            id="supplier"
+                            value={formData.supplier}
+                            onChange={(e) => setFormData({ ...formData, supplier: e.target.value })}
+                          />
+                        </div>
+                      </div>
+                      <div className="grid grid-cols-2 gap-4">
+                        <div className="space-y-2">
+                          <Label htmlFor="cost">Cost per Unit *</Label>
+                          <Input
+                            id="cost"
+                            type="number"
+                            step="0.01"
+                            value={formData.cost_per_unit}
+                            onChange={(e) => setFormData({ ...formData, cost_per_unit: e.target.value })}
+                            required
+                          />
+                        </div>
+                        <div className="space-y-2">
+                          <Label htmlFor="unit">Unit *</Label>
+                          <Input
+                            id="unit"
+                            placeholder="kg, g, l, ml, pcs"
+                            value={formData.unit}
+                            onChange={(e) => setFormData({ ...formData, unit: e.target.value })}
+                            required
+                          />
+                        </div>
+                      </div>
+                      <div className="grid grid-cols-2 gap-4">
+                        <div className="space-y-2">
+                          <Label htmlFor="quantity">Quantity *</Label>
+                          <Input
+                            id="quantity"
+                            type="number"
+                            value={formData.quantity}
+                            onChange={(e) => setFormData({ ...formData, quantity: e.target.value })}
+                            required
+                          />
+                        </div>
+                        <div className="space-y-2">
+                          <Label htmlFor="threshold">Low Stock Threshold *</Label>
+                          <Input
+                            id="threshold"
+                            type="number"
+                            value={formData.threshold}
+                            onChange={(e) => setFormData({ ...formData, threshold: e.target.value })}
+                            required
+                          />
+                        </div>
+                      </div>
+                      <div className="flex gap-2 justify-end">
+                        <Button type="button" variant="outline" onClick={() => setIsDialogOpen(false)}>
+                          Cancel
+                        </Button>
+                        <Button type="submit">
+                          {editingItem ? 'Update' : 'Add'} Item
+                        </Button>
+                      </div>
+                    </form>
+                  </DialogContent>
+                </Dialog>
               </div>
-              <div className="flex gap-2 justify-end mt-4">
-                <Button type="button" variant="outline" onClick={() => setShowTranslationModal(false)}>
-                  Close
-                </Button>
-                <Button type="submit">Save All</Button>
-              </div>
-            </form>
-          </DialogContent>
-        </Dialog>
-      )}
-      <header className="border-b bg-card">
-        <div className="container mx-auto px-4 py-4 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <Palmtree className="h-8 w-8 text-primary" />
-            <div>
-              <h1 className="text-2xl font-bold">{t('admin_dashboard')}</h1>
-              <p className="text-sm text-muted-foreground">Welcome, {profile?.full_name}</p>
-            </div>
-          </div>
-          <select
-            value={language}
-            onChange={e => {
-              setLanguage(e.target.value);
-              i18n.changeLanguage(e.target.value);
-            }}
-            className="border rounded px-2 py-1 text-sm"
-            aria-label="Select language"
-          >
-            <option value="es-DO">Español Dominicano (default)</option>
-            <option value="en">English</option>
-            <option value="zh">Mandarin 中文</option>
-            <option value="ht">Kreyòl Ayisyen</option>
-          </select>
-          <Button onClick={handleLogout} variant="ghost" size="sm">
-            <LogOut className="mr-2 h-4 w-4" />
-            Logout
-          </Button>
-        </div>
-      </header>
-      <header className="border-b bg-card">
-        <div className="container mx-auto px-4 py-4 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <Palmtree className="h-8 w-8 text-primary" />
-            <div>
-              <h1 className="text-2xl font-bold">{t('admin_dashboard')}</h1>
-              <p className="text-sm text-muted-foreground">Welcome, {profile?.full_name}</p>
-            </div>
-          </div>
-          <Button onClick={handleLogout} variant="ghost" size="sm">
-            <LogOut className="mr-2 h-4 w-4" />
-            Logout
-          </Button>
-        </div>
-      </header>
-
-      <main className="container mx-auto px-4 py-8">
-        {/* Dashboard Cards */}
-        <div className="grid gap-6 mb-8 md:grid-cols-3">
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Total Items</CardTitle>
-              <Package className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold">{inventory.length}</div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Low Stock Alerts</CardTitle>
-              <Package className="h-4 w-4 text-destructive" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold text-destructive">{lowStockItems.length}</div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Total Value</CardTitle>
-              <Package className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">
-                ${inventory.reduce((sum, item) => sum + (item.cost_per_unit * item.quantity), 0).toFixed(2)}
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-
-        {/* Discount Code Log Card */}
-        <Card className="mb-8">
-          <CardHeader>
-            <CardTitle>Discount Code Log</CardTitle>
-            <CardDescription>Review all generated discount codes, staff, and amounts</CardDescription>
-          </CardHeader>
-          <CardContent>
-            {/* Export Dropdown and Button (restored here) */}
-            <div className="flex gap-2 mb-4 justify-end">
-              <select
-                value={exportType}
-                onChange={e => setExportType(e.target.value as 'csv' | 'pdf')}
-                className="border rounded px-2 py-1 text-sm"
-                aria-label="Export file type"
-              >
-                <option value="csv">CSV</option>
-                <option value="pdf">PDF</option>
-              </select>
-              <Button onClick={handleExport} variant="outline" size="sm">Export</Button>
-            </div>
-            {codesLoading ? (
-              <div className="py-8 text-center">Loading codes...</div>
-            ) : (
-              <>
-                <div className="overflow-x-auto">
+              {loading ? (
+                <div className="text-center py-8">Loading...</div>
+              ) : (
+                <div className="rounded-md border">
                   <Table>
                     <TableHeader>
                       <TableRow>
-                        <TableHead>Code</TableHead>
-                        <TableHead>Amount</TableHead>
-                        <TableHead>Used</TableHead>
-                        <TableHead>Created By</TableHead>
-                        <TableHead>Created At</TableHead>
+                        <TableHead>Name</TableHead>
+                        <TableHead>Category</TableHead>
+                        <TableHead>Quantity</TableHead>
+                        <TableHead>Unit</TableHead>
+                        <TableHead>Cost</TableHead>
+                        <TableHead>Status</TableHead>
+                        <TableHead className="text-right">Actions</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {paginatedCodes.map(code => (
-                        <TableRow key={code.id}>
-                          <TableCell className="font-bold">{code.code}</TableCell>
-                          <TableCell>${code.value.toFixed(2)}</TableCell>
-                          <TableCell>{code.used ? 'Yes' : 'No'}</TableCell>
-                          <TableCell>{code.staff_name || code.created_by || '-'}</TableCell>
-                          <TableCell>{new Date(code.created_at).toLocaleString()}</TableCell>
+                      {inventory.map((item) => (
+                        <TableRow key={item.id}>
+                          <TableCell className="font-medium">{getTranslated('name', item.name)}</TableCell>
+                          <TableCell>{getTranslated('category', item.category)}</TableCell>
+                          <TableCell>{item.quantity}</TableCell>
+                          <TableCell>{item.unit}</TableCell>
+                          <TableCell>${item.cost_per_unit.toFixed(2)}</TableCell>
+                          <TableCell>
+                            {item.quantity <= item.threshold ? (
+                              <span className="text-destructive font-medium">{t('low_stock')}</span>
+                            ) : (
+                              <span className="text-accent">{t('in_stock')}</span>
+                            )}
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <div className="flex gap-2 justify-end">
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                onClick={() => handleEdit(item)}
+                              >
+                                <Pencil className="h-4 w-4" />
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                onClick={() => handleDelete(item.id)}
+                              >
+                                <Trash2 className="h-4 w-4 text-destructive" />
+                              </Button>
+                            </div>
+                          </TableCell>
                         </TableRow>
                       ))}
-                      {discountCodes.length === 0 && (
+                      {inventory.length === 0 && (
                         <TableRow>
-                          <TableCell colSpan={5} className="text-center py-8 text-muted-foreground">
-                            No codes found
+                          <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
+                            No inventory items found
                           </TableCell>
                         </TableRow>
                       )}
                     </TableBody>
                   </Table>
                 </div>
-                {/* Pagination Controls */}
-                <div className="flex justify-between items-center mt-4">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={codePage === 1}
-                    onClick={() => setCodePage(codePage - 1)}
-                  >
-                    Previous
-                  </Button>
-                  <span>Page {codePage} of {Math.max(1, Math.ceil(discountCodes.length / codesPerPage))}</span>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={codePage >= Math.ceil(discountCodes.length / codesPerPage)}
-                    onClick={() => setCodePage(codePage + 1)}
-                  >
-                    Next
-                  </Button>
-                </div>
-              </>
-            )}
-          </CardContent>
-        </Card>
-
-        {/* Inventory Management Card */}
-        <Card>
-          <CardHeader>
-            <div className="flex items-center justify-between">
-              <div>
-                <CardTitle>Inventory Management</CardTitle>
-                <CardDescription>Manage your coffee shop inventory</CardDescription>
-              </div>
-              <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-                <DialogTrigger asChild>
-                  <Button onClick={resetForm}>
-                    <Plus className="mr-2 h-4 w-4" />
-                    Add Item
-                  </Button>
-                </DialogTrigger>
-                <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-                  <DialogHeader>
-                    <DialogTitle>{editingItem ? 'Edit Item' : 'Add New Item'}</DialogTitle>
-                    <DialogDescription>
-                      {editingItem ? 'Update inventory item details' : 'Add a new item to your inventory'}
-                    </DialogDescription>
-                  </DialogHeader>
-                  <form onSubmit={handleSubmit} className="space-y-4">
-                    <div className="grid grid-cols-2 gap-4">
-                      <div className="space-y-2">
-                        <Label htmlFor="name">Name *</Label>
-                        <Input
-                          id="name"
-                          value={formData.name}
-                          onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                          required
-                        />
-                      </div>
-                      <div className="space-y-2 flex items-center gap-2">
-                        <input
-                          type="checkbox"
-                          id="addToMenu"
-                          checked={formData.addToMenu}
-                          onChange={e => setFormData({ ...formData, addToMenu: e.target.checked })}
-                        />
-                        <Label htmlFor="addToMenu">Add to Menu</Label>
-                      </div>
-                      <div className="space-y-2">
-                        <Label htmlFor="sku">SKU</Label>
-                        <Input
-                          id="sku"
-                          value={formData.sku}
-                          onChange={(e) => setFormData({ ...formData, sku: e.target.value })}
-                        />
-                      </div>
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="description">Description</Label>
-                      <Input
-                        id="description"
-                        value={formData.description}
-                        onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                      />
-                    </div>
-                    <div className="grid grid-cols-2 gap-4">
-                      <div className="space-y-2">
-                        <Label htmlFor="category">Category</Label>
-                        <Input
-                          id="category"
-                          value={formData.category}
-                          onChange={(e) => setFormData({ ...formData, category: e.target.value })}
-                        />
-                      </div>
-                      <div className="space-y-2">
-                        <Label htmlFor="supplier">Supplier</Label>
-                        <Input
-                          id="supplier"
-                          value={formData.supplier}
-                          onChange={(e) => setFormData({ ...formData, supplier: e.target.value })}
-                        />
-                      </div>
-                    </div>
-                    <div className="grid grid-cols-2 gap-4">
-                      <div className="space-y-2">
-                        <Label htmlFor="cost">Cost per Unit *</Label>
-                        <Input
-                          id="cost"
-                          type="number"
-                          step="0.01"
-                          value={formData.cost_per_unit}
-                          onChange={(e) => setFormData({ ...formData, cost_per_unit: e.target.value })}
-                          required
-                        />
-                      </div>
-                      <div className="space-y-2">
-                        <Label htmlFor="unit">Unit *</Label>
-                        <Input
-                          id="unit"
-                          placeholder="kg, g, l, ml, pcs"
-                          value={formData.unit}
-                          onChange={(e) => setFormData({ ...formData, unit: e.target.value })}
-                          required
-                        />
-                      </div>
-                    </div>
-                    <div className="grid grid-cols-2 gap-4">
-                      <div className="space-y-2">
-                        <Label htmlFor="quantity">Quantity *</Label>
-                        <Input
-                          id="quantity"
-                          type="number"
-                          value={formData.quantity}
-                          onChange={(e) => setFormData({ ...formData, quantity: e.target.value })}
-                          required
-                        />
-                      </div>
-                      <div className="space-y-2">
-                        <Label htmlFor="threshold">Low Stock Threshold *</Label>
-                        <Input
-                          id="threshold"
-                          type="number"
-                          value={formData.threshold}
-                          onChange={(e) => setFormData({ ...formData, threshold: e.target.value })}
-                          required
-                        />
-                      </div>
-                    </div>
-                    <div className="flex gap-2 justify-end">
-                      <Button type="button" variant="outline" onClick={() => setIsDialogOpen(false)}>
-                        Cancel
-                      </Button>
-                      <Button type="submit">
-                        {editingItem ? 'Update' : 'Add'} Item
-                      </Button>
-                    </div>
-                  </form>
-                </DialogContent>
-              </Dialog>
+              )}
+            </CardContent>
+          </Card>
+        </main>
+      </div>
+      {/* Admin translation prompt modal */}
+      {missingTranslation && (
+        <div className="fixed inset-0 bg-black bg-opacity-40 flex items-center justify-center z-50">
+          <div className="bg-white p-6 rounded shadow-lg w-96">
+            <h2 className="text-lg font-bold mb-2">Missing Translation</h2>
+            <p className="mb-2">Please enter translation for <b>{missingTranslation.value}</b> (<i>{missingTranslation.field}</i>) in <b>{missingTranslation.lang}</b>:</p>
+            <input
+              className="border p-2 w-full mb-2"
+              value={adminTranslation}
+              onChange={e => setAdminTranslation(e.target.value)}
+              placeholder="Enter translation..."
+            />
+            <div className="flex gap-2 justify-end">
+              <button className="px-4 py-2 bg-blue-600 text-white rounded" onClick={handleAdminTranslationSave}>Save</button>
+              <button className="px-4 py-2 bg-gray-300 rounded" onClick={() => setMissingTranslation(null)}>Cancel</button>
             </div>
-          </CardHeader>
-          <CardContent>
-            {loading ? (
-              <div className="text-center py-8">Loading...</div>
-            ) : (
-              <div className="rounded-md border">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Name</TableHead>
-                      <TableHead>Category</TableHead>
-                      <TableHead>Quantity</TableHead>
-                      <TableHead>Unit</TableHead>
-                      <TableHead>Cost</TableHead>
-                      <TableHead>Status</TableHead>
-                      <TableHead className="text-right">Actions</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {inventory.map((item) => (
-                      <TableRow key={item.id}>
-                        <TableCell className="font-medium">{getTranslated('name', item.name)}</TableCell>
-                        <TableCell>{getTranslated('category', item.category)}</TableCell>
-                        <TableCell>{item.quantity}</TableCell>
-                        <TableCell>{item.unit}</TableCell>
-                        <TableCell>${item.cost_per_unit.toFixed(2)}</TableCell>
-                        <TableCell>
-                          {item.quantity <= item.threshold ? (
-                            <span className="text-destructive font-medium">{t('low_stock')}</span>
-                          ) : (
-                            <span className="text-accent">{t('in_stock')}</span>
-                          )}
-                        </TableCell>
-                        <TableCell className="text-right">
-                          <div className="flex gap-2 justify-end">
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              onClick={() => handleEdit(item)}
-                            >
-                              <Pencil className="h-4 w-4" />
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              onClick={() => handleDelete(item.id)}
-                            >
-                              <Trash2 className="h-4 w-4 text-destructive" />
-                            </Button>
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                    {inventory.length === 0 && (
-                      <TableRow>
-                        <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
-                          No inventory items found
-                        </TableCell>
-                      </TableRow>
-                    )}
-                  </TableBody>
-                </Table>
-              </div>
-            )}
-          </CardContent>
-        </Card>
-      </main>
-    </div>
+          </div>
+        </div>
+      )}
+    </>
   );
 }
-

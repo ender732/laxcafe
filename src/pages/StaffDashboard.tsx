@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { nanoid } from 'nanoid';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Navigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { useTranslation } from 'react-i18next';
 import { supabase } from '@/lib/supabase';
@@ -115,16 +115,9 @@ export default function StaffDashboard() {
     return translated === key ? value : translated;
   };
 
-  // Show loading spinner until profile is loaded
+  // Redirect unauthenticated users to /auth
   if (!profile) {
-    return (
-      <div className="flex min-h-screen items-center justify-center">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4"></div>
-          <p className="text-muted-foreground">Loading...</p>
-        </div>
-      </div>
-    );
+    return <Navigate to="/auth" replace />;
   }
 
   return (
