@@ -358,19 +358,6 @@ export default function AdminDashboard() {
               <Package className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent>
-            {/* Export Dropdown and Button (moved here) */}
-            <div className="flex gap-2 mb-4 justify-end">
-              <select
-                value={exportType}
-                onChange={e => setExportType(e.target.value)}
-                className="border rounded px-2 py-1 text-sm"
-                aria-label="Export file type"
-              >
-                <option value="csv">CSV</option>
-                <option value="pdf">PDF</option>
-              </select>
-              <Button onClick={handleExport} variant="outline" size="sm">Export</Button>
-            </div>
               <div className="text-2xl font-bold">{inventory.length}</div>
             </CardContent>
           </Card>
@@ -403,6 +390,19 @@ export default function AdminDashboard() {
             <CardDescription>Review all generated discount codes, staff, and amounts</CardDescription>
           </CardHeader>
           <CardContent>
+            {/* Export Dropdown and Button (restored here) */}
+            <div className="flex gap-2 mb-4 justify-end">
+              <select
+                value={exportType}
+                onChange={e => setExportType(e.target.value)}
+                className="border rounded px-2 py-1 text-sm"
+                aria-label="Export file type"
+              >
+                <option value="csv">CSV</option>
+                <option value="pdf">PDF</option>
+              </select>
+              <Button onClick={handleExport} variant="outline" size="sm">Export</Button>
+            </div>
             {codesLoading ? (
               <div className="py-8 text-center">Loading codes...</div>
             ) : (
