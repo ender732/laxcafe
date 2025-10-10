@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useRef } from 'react';
 import gsap from 'gsap';
+import { motion } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
 import { supabase } from '@/lib/supabase';
 import { Button } from '@/components/ui/button';
@@ -305,22 +306,38 @@ export default function ViewerDashboard() {
           </div>
           {/* Viewer translation prompt modal */}
           {missingTranslation && (
-            <div className="fixed inset-0 bg-black bg-opacity-40 flex items-center justify-center z-50">
-              <div className="bg-white p-6 rounded shadow-lg w-96">
-                <h2 className="text-lg font-bold mb-2">{t('Missing Translation')}</h2>
-                <p className="mb-2">{t('Missing translation description', { value: missingTranslation.value, field: missingTranslation.field, lang: missingTranslation.lang })}</p>
+            <motion.div
+              initial={{ opacity: 0, scale: 0.8 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.8 }}
+              transition={{ duration: 0.4, type: 'spring', stiffness: 120 }}
+              className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50"
+            >
+              <motion.div
+                initial={{ boxShadow: '0 0 0px #fff' }}
+                animate={{ boxShadow: '0 0 24px #00fff7, 0 0 48px #ff00cc' }}
+                transition={{ duration: 0.8 }}
+                className="w-96 rounded-xl p-6 neon-glow"
+                style={{
+                  background: 'linear-gradient(135deg, #18181b 60%, #1a0033 100%)',
+                  border: '2px solid #ff00cc',
+                  boxShadow: '0 0 32px #ff00cc, 0 0 16px #00fff7',
+                }}
+              >
+                <h2 className="text-lg font-bold mb-2 text-pink-400 drop-shadow-neon">{t('Missing Translation')}</h2>
+                <p className="mb-2 text-cyan-200">{t('Missing translation description', { value: missingTranslation.value, field: missingTranslation.field, lang: missingTranslation.lang })}</p>
                 <input
-                  className="border p-2 w-full mb-2"
+                  className="border p-2 w-full mb-2 bg-black text-cyan-200 border-cyan-400 neon-glow"
                   value={adminTranslation}
                   onChange={e => setAdminTranslation(e.target.value)}
                   placeholder={t('Enter translation')}
                 />
-                <div className="flex gap-2 justify-end">
-                  <button className="px-4 py-2 bg-blue-600 text-white rounded" onClick={handleAdminTranslationSave}>{t('save')}</button>
-                  <button className="px-4 py-2 bg-gray-300 rounded" onClick={() => setMissingTranslation(null)}>{t('cancel')}</button>
+                <div className="flex gap-2 justify-end mt-4">
+                  <button className="px-4 py-2 bg-pink-600 text-white rounded neon-glow" onClick={handleAdminTranslationSave}>{t('save')}</button>
+                  <button className="px-4 py-2 bg-gray-800 text-cyan-200 rounded neon-glow" onClick={() => setMissingTranslation(null)}>{t('cancel')}</button>
                 </div>
-              </div>
-            </div>
+              </motion.div>
+            </motion.div>
           )}
         </div>
       </header>

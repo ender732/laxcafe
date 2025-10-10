@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { motion } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
@@ -117,17 +118,31 @@ export default function Auth() {
   // Show loading spinner/message if just logged in and profile is not yet loaded
   if (justLoggedIn && !profile) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-background p-4">
-        <Card className="w-full max-w-md">
-          <CardHeader className="text-center">
-            <div className="flex justify-center mb-4">
-              <Palmtree className="h-12 w-12 text-primary animate-spin" />
-            </div>
-            <CardTitle className="text-2xl">Loading your dashboard...</CardTitle>
-            <CardDescription>Please wait while we load your profile.</CardDescription>
-          </CardHeader>
-        </Card>
-      </div>
+      <motion.div
+        initial={{ opacity: 0, scale: 0.8 }}
+        animate={{ opacity: 1, scale: 1 }}
+        exit={{ opacity: 0, scale: 0.8 }}
+        transition={{ duration: 0.4, type: 'spring', stiffness: 120 }}
+        className="min-h-screen flex items-center justify-center bg-gradient-to-br from-gray-900 via-black to-gray-800 p-4"
+      >
+        <motion.div
+          initial={{ boxShadow: '0 0 0px #fff' }}
+          animate={{ boxShadow: '0 0 24px #00fff7, 0 0 48px #ff00cc' }}
+          transition={{ duration: 0.8 }}
+          className="w-full max-w-md rounded-xl p-6 neon-glow"
+          style={{
+            background: 'linear-gradient(135deg, #18181b 60%, #1a0033 100%)',
+            border: '2px solid #00fff7',
+            boxShadow: '0 0 32px #ff00cc, 0 0 16px #00fff7',
+          }}
+        >
+          <div className="flex justify-center mb-4">
+            <Palmtree className="h-12 w-12 text-pink-500 animate-spin drop-shadow-neon" />
+          </div>
+          <h2 className="text-2xl font-bold text-pink-400 drop-shadow-neon mb-2">Loading your dashboard...</h2>
+          <p className="text-cyan-200">Please wait while we load your profile.</p>
+        </motion.div>
+      </motion.div>
     );
   }
 
