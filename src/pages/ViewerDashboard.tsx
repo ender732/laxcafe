@@ -1,6 +1,8 @@
 
 
 import { useState, useEffect } from 'react';
+import { useRef } from 'react';
+import gsap from 'gsap';
 import { useTranslation } from 'react-i18next';
 import { supabase } from '@/lib/supabase';
 import { Button } from '@/components/ui/button';
@@ -12,6 +14,9 @@ import { Palmtree, ShoppingCart, Trash2, Plus, Minus } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 export default function ViewerDashboard() {
+  // Refs for animation
+  const menuRef = useRef<HTMLDivElement>(null);
+  const cartRef = useRef<HTMLDivElement>(null);
   // Modal state for missing translation
   const [missingTranslation, setMissingTranslation] = useState<{ key: string, field: string, value: string, lang: string } | null>(null);
   const [adminTranslation, setAdminTranslation] = useState('');
@@ -49,19 +54,39 @@ export default function ViewerDashboard() {
   const [discountCodeValid, setDiscountCodeValid] = useState(false);
   const [discountCodeError, setDiscountCodeError] = useState('');
   // Helper to get translated menu fields
+  // Track missing translations during render
+  const missingKeysRef = useRef<{ key: string, field: string, value: string, lang: string } | null>(null);
   const getTranslated = (type: 'name' | 'category' | 'description', value: string | null) => {
     if (!value) return '';
     const key = `menu.${type}.${value}`;
     const translated = i18n.getFixedT(language)(key);
     if (translated === key) {
-      setMissingTranslation({ key, field: type, value: value, lang: language });
+      // Only track the first missing key per render
+      if (!missingKeysRef.current) {
+        missingKeysRef.current = { key, field: type, value: value, lang: language };
+      }
       return value;
     }
     return translated;
   };
 
+  // After render, set missingTranslation state if needed
+  useEffect(() => {
+    if (missingKeysRef.current) {
+      setMissingTranslation(missingKeysRef.current);
+      missingKeysRef.current = null;
+    }
+  }, []);
+
 
   useEffect(() => {
+    // Animate menu and cart on mount
+    if (menuRef.current) {
+      gsap.fromTo(menuRef.current, { opacity: 0, y: 40 }, { opacity: 1, y: 0, duration: 1, ease: 'power2.out' });
+    }
+    if (cartRef.current) {
+      gsap.fromTo(cartRef.current, { opacity: 0, x: 40 }, { opacity: 1, x: 0, duration: 1, ease: 'power2.out', delay: 0.3 });
+    }
     const fetchMenuItems = async () => {
       try {
         const { data, error } = await supabase
@@ -251,7 +276,7 @@ export default function ViewerDashboard() {
   }, {} as Record<string, MenuItem[]>);
 
   return (
-    <div className="min-h-screen bg-background">
+  <div className="min-h-screen bg-gradient-to-br from-yellow-100 via-white to-blue-100">
       <header className="border-b bg-card">
         <div className="container mx-auto px-4 py-4 flex items-center justify-between">
           <div className="flex items-center gap-3">
@@ -286,7 +311,7 @@ export default function ViewerDashboard() {
       <main className="container mx-auto px-4 py-8">
         <div className="grid lg:grid-cols-3 gap-6">
           {/* Menu Items */}
-          <div className="lg:col-span-2 space-y-6">
+          <div ref={menuRef} className="lg:col-span-2 space-y-6">
             {loading ? (
               <Card>
                 <CardContent className="py-8 text-center">Loading menu...</CardContent>
@@ -302,8 +327,13 @@ export default function ViewerDashboard() {
                       {items.map(item => (
                         <div
                           key={item.id}
-                          className="p-4 rounded-lg border bg-card hover:bg-accent/10 transition-colors cursor-pointer"
-                          onClick={() => addToCart(item)}
+                          className="p-4 rounded-lg border bg-white shadow-md hover:bg-yellow-200 transition-colors cursor-pointer"
+                          style={{ borderColor: '#FFD700', boxShadow: '0 2px 12px rgba(255,215,0,0.12)' }}
+                          onClick={() => {
+                            gsap.to(`#menu-item-${item.id}`, { scale: 1.08, backgroundColor: '#FFFACD', duration: 0.2, yoyo: true, repeat: 1 });
+                            addToCart(item);
+                          }}
+                          id={`menu-item-${item.id}`}
                         >
                           <div className="flex justify-between items-start mb-2">
                             <h3 className="font-semibold">{getTranslated('name', item.name)}</h3>
@@ -322,9 +352,9 @@ export default function ViewerDashboard() {
           </div>
 
           {/* Cart */}
-          <div className="lg:col-span-1">
+          <div ref={cartRef} className="lg:col-span-1">
             <Card className="sticky top-4">
-              <CardHeader>
+                  <CardHeader className="bg-blue-50 border-b border-blue-200">
                 <CardTitle className="flex items-center gap-2">
                   <ShoppingCart className="h-5 w-5" />
                   {t('current_order')}
@@ -333,12 +363,12 @@ export default function ViewerDashboard() {
               </CardHeader>
               <CardContent className="space-y-4">
                 {cart.length === 0 ? (
-                  <p className="text-center py-8 text-muted-foreground">{t('cart_empty')}</p>
+                  <p className="text-center py-8 text-blue-700 font-semibold">{t('cart_empty')}</p>
                 ) : (
                   <>
                     <div className="space-y-3 max-h-[300px] overflow-y-auto">
                       {cart.map(item => (
-                        <div key={item.id} className="flex justify-between items-center p-3 rounded-lg bg-muted">
+                        <div key={item.id} className="flex justify-between items-center p-3 rounded-lg bg-yellow-50 border border-yellow-300 shadow-sm">
                           <div className="flex-1">
                             <p className="font-medium">{getTranslated('name', item.name)}</p>
                             <p className="text-sm text-muted-foreground">${item.price.toFixed(2)} each</p>
@@ -347,7 +377,8 @@ export default function ViewerDashboard() {
                             <Button
                               variant="outline"
                               size="icon"
-                              className="h-8 w-8"
+                              className="h-8 w-8 border-blue-400 text-blue-700"
+                              style={{ background: '#E3F2FD' }}
                               onClick={() => updateQuantity(item.id, -1)}
                             >
                               <Minus className="h-3 w-3" />
@@ -356,7 +387,8 @@ export default function ViewerDashboard() {
                             <Button
                               variant="outline"
                               size="icon"
-                              className="h-8 w-8"
+                              className="h-8 w-8 border-blue-400 text-blue-700"
+                              style={{ background: '#E3F2FD' }}
                               onClick={() => updateQuantity(item.id, 1)}
                             >
                               <Plus className="h-3 w-3" />
@@ -364,7 +396,8 @@ export default function ViewerDashboard() {
                             <Button
                               variant="ghost"
                               size="icon"
-                              className="h-8 w-8"
+                              className="h-8 w-8 border-red-300 text-red-700"
+                              style={{ background: '#FFF0F0' }}
                               onClick={() => removeFromCart(item.id)}
                             >
                               <Trash2 className="h-4 w-4 text-destructive" />
@@ -446,9 +479,12 @@ export default function ViewerDashboard() {
                       </div>
 
                       <Button
-                        className="w-full"
+                        className="w-full bg-blue-500 hover:bg-blue-600 text-white shadow-lg border-2 border-blue-300"
                         size="lg"
-                        onClick={processSale}
+                        onClick={() => {
+                          gsap.to(cartRef.current, { scale: 1.04, backgroundColor: '#E3F2FD', duration: 0.2, yoyo: true, repeat: 1 });
+                          processSale();
+                        }}
                         disabled={processingPayment || cart.length === 0}
                       >
                         {processingPayment ? t('processing') : t('complete_sale')}
